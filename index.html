@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sri Lanka Holiday Calendar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    /* palette: all-butter — one warm gold family, varied only by depth, for a unified cream look */
+    --bg:#ffffff;
+    --surface:#ffffff;
+    --surface-2:#f3eee0;
+    --ink:#3a3429;
+    --ink-soft:#736c58;
+    --border:#ddd4bd;
+    --accent:#c98a4c;        /* warm, muted amber — "today" ring & your reminders */
+    --accent-soft:#f1dcc2;
+    --poya:#7fb38e;          /* soft sage green — Poya full-moon */
+    --poya-soft:#d6e8db;
+    --festival:#d68c6c;      /* soft terracotta — religious / cultural festival */
+    --festival-soft:#f2d6c9;
+    --national:#7c9cbe;      /* soft steel blue — national day */
+    --national-soft:#d6e2ef;
+    --today-ring:#c98a4c;
+    --sunday:#d08396;        /* soft rose — Sunday highlight */
+    --sunday-soft:#f2d3db;
+    --saturday-bg:#e9e2cf;   /* soft grey — Saturday */
+    --saturday-ink:#736c58;
+    --font-display:'Fraunces', Georgia, serif;
+    --font-body:'Inter', -apple-system, sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#211e1a;
+      --surface:#2a271f;
+      --surface-2:#332f25;
+      --ink:#ece7da;
+      --ink-soft:#b0a99a;
+      --border:#413c30;
+      --accent:#d9a06c;
+      --accent-soft:#3f3220;
+      --poya:#8fc0a3;
+      --poya-soft:#243a2d;
+      --festival:#e0a384;
+      --festival-soft:#3c2c22;
+      --national:#8fb0cf;
+      --national-soft:#232f3c;
+      --today-ring:#d9a06c;
+      --sunday:#e0a3b4;
+      --sunday-soft:#3a2730;
+      --saturday-bg:#332f25;
+      --saturday-ink:#b0a99a;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#211e1a;
+    --surface:#2a271f;
+    --surface-2:#332f25;
+    --ink:#ece7da;
+    --ink-soft:#b0a99a;
+    --border:#413c30;
+    --accent:#d9a06c;
+    --accent-soft:#3f3220;
+    --poya:#8fc0a3;
+    --poya-soft:#243a2d;
+    --festival:#e0a384;
+    --festival-soft:#3c2c22;
+    --national:#8fb0cf;
+    --national-soft:#232f3c;
+    --today-ring:#d9a06c;
+    --sunday:#e0a3b4;
+    --sunday-soft:#3a2730;
+    --saturday-bg:#332f25;
+    --saturday-ink:#b0a99a;
+    color-scheme: dark;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);}
+  body{padding:28px 20px 56px;}
+
+  .wrap{max-width:1160px;margin:0 auto;}
+
+  header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:14px;margin-bottom:22px;}
+  h1{font-family:var(--font-display);font-weight:600;font-size:clamp(26px,4vw,38px);margin:0;letter-spacing:-0.01em;}
+  .subtitle{color:var(--ink-soft);font-size:14.5px;margin-top:4px;}
+
+  .year-tabs{display:flex;gap:8px;background:var(--surface-2);padding:5px;border-radius:12px;border:1px solid var(--border);}
+  .year-tabs button{
+    font-family:var(--font-body);font-weight:600;font-size:15px;
+    padding:8px 18px;border-radius:9px;border:none;background:transparent;color:var(--ink-soft);
+    cursor:pointer;transition:background .15s,color .15s;
+  }
+  .year-tabs button.active{background:var(--surface);color:var(--accent);box-shadow:0 1px 2px rgba(0,0,0,.08);}
+
+  .legend{display:flex;gap:18px;flex-wrap:wrap;margin:4px 0 26px;font-size:13px;color:var(--ink-soft);}
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;}
+
+  .months{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(270px,1fr));
+    gap:16px;
+  }
+  .month{
+    background:var(--surface);border:1px solid var(--border);border-radius:14px;
+    padding:14px 14px 10px;
+  }
+  .month h2{
+    font-family:var(--font-display);font-size:17px;font-weight:600;margin:0 0 10px;
+    display:flex;justify-content:space-between;align-items:baseline;
+  }
+  .month h2 small{font-family:var(--font-body);color:var(--ink-soft);font-weight:500;font-size:12px;}
+
+  table{width:100%;border-collapse:collapse;table-layout:fixed;}
+  th{font-size:10.5px;font-weight:600;color:var(--ink-soft);padding-bottom:6px;text-transform:uppercase;letter-spacing:.04em;}
+  td{
+    text-align:center;font-size:12.5px;padding:0;height:30px;vertical-align:middle;position:relative;color:var(--ink);
+  }
+  td.pad{color:transparent;}
+  td .cell{
+    display:flex;align-items:center;justify-content:center;height:26px;width:26px;margin:1px auto;border-radius:7px;position:relative;
+    cursor:default;color:var(--ink);
+  }
+  td.saturday .cell{color:var(--saturday-ink);background:var(--saturday-bg);}
+  td.sunday .cell{color:var(--sunday);background:var(--sunday-soft);font-weight:600;}
+  td.holiday .cell{font-weight:700;color:#2c271f;}
+  td.poya .cell{background:var(--poya);}
+  td.festival .cell{background:var(--festival);}
+  td.national .cell{background:var(--national);}
+  td.today .cell{box-shadow:0 0 0 2px var(--today-ring);}
+  td .cell{cursor:pointer;transition:transform .1s;}
+  td .cell:hover{transform:scale(1.08);}
+  td .mark{
+    position:absolute;bottom:1px;left:50%;transform:translateX(-50%);
+    width:5px;height:5px;border-radius:50%;background:var(--accent);
+  }
+  td.holiday .mark{background:#fff;}
+
+  .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+
+  .panel{
+    position:fixed;inset:0;background:rgba(0,0,0,.42);display:none;align-items:center;justify-content:center;
+    padding:20px;z-index:50;
+  }
+  .panel.open{display:flex;}
+  .panel-card{
+    background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px 22px;width:100%;max-width:400px;
+    max-height:85vh;overflow-y:auto;
+  }
+  .panel-card h3{font-family:var(--font-display);margin:0 0 2px;font-size:19px;}
+  .panel-card .panel-date{color:var(--ink-soft);font-size:13px;margin-bottom:14px;}
+  .panel-item{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    background:var(--surface-2);border-radius:9px;padding:8px 10px;margin-bottom:7px;font-size:14px;
+  }
+  .panel-item button{
+    border:none;background:none;color:var(--ink-soft);cursor:pointer;font-size:15px;line-height:1;padding:2px 4px;
+  }
+  .panel-item button:hover{color:var(--festival);}
+  .panel-form{display:flex;gap:8px;margin-top:10px;}
+  .panel-form input[type=text]{
+    flex:1;padding:9px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--ink);font-size:14px;
+  }
+  .panel-form button{
+    background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 14px;font-size:14px;font-weight:600;cursor:pointer;
+  }
+  .panel-close{
+    display:block;margin:14px auto 0;background:none;border:none;color:var(--ink-soft);font-size:13px;cursor:pointer;text-decoration:underline;
+  }
+
+  .upcoming-list{display:flex;flex-direction:column;gap:8px;}
+  .upcoming-row{
+    display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:10px 14px;
+  }
+  .upcoming-row .u-date{width:78px;flex-shrink:0;font-size:12.5px;font-weight:600;color:var(--ink-soft);}
+  .upcoming-row .u-text{flex:1;font-size:14px;}
+  .upcoming-row .u-del{border:none;background:none;color:var(--ink-soft);cursor:pointer;font-size:15px;}
+  .upcoming-row .u-del:hover{color:var(--festival);}
+  .upcoming-row.mine{border-left:3px solid var(--accent);}
+  .empty-note{color:var(--ink-soft);font-size:14px;padding:14px 0;}
+
+  .list-section{margin-top:40px;}
+  .list-section h2{font-family:var(--font-display);font-size:22px;margin:0 0 14px;}
+  .holiday-table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;}
+  .holiday-table th{
+    text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);
+    background:var(--surface-2);padding:10px 14px;border-bottom:1px solid var(--border);
+  }
+  .holiday-table td{text-align:left;height:auto;padding:10px 14px;font-size:14px;border-bottom:1px solid var(--border);}
+  .holiday-table tr:last-child td{border-bottom:none;}
+  .holiday-table .tag{
+    display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;
+  }
+  .tag.poya{background:var(--poya-soft);color:var(--poya);}
+  .tag.festival{background:var(--festival-soft);color:var(--festival);}
+  .tag.national{background:var(--national-soft);color:var(--national);}
+
+  footer{margin-top:34px;font-size:12px;color:var(--ink-soft);line-height:1.6;}
+
+  @media (max-width:480px){
+    .months{grid-template-columns:1fr 1fr;}
+    header{flex-direction:column;align-items:flex-start;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Sri Lanka Holiday Calendar</h1>
+      <div class="subtitle">Public, bank &amp; mercantile holidays — Poya days, national and religious festivals</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div class="year-tabs" id="yearTabs"></div>
+      <button id="themeToggle" type="button" aria-label="Toggle light/dark theme"
+        style="width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--ink);font-size:16px;cursor:pointer;">☀️</button>
+    </div>
+  </header>
+
+  <div class="legend">
+    <span><span class="dot" style="background:var(--poya)"></span> Full Moon Poya Day</span>
+    <span><span class="dot" style="background:var(--festival)"></span> Religious / cultural festival</span>
+    <span><span class="dot" style="background:var(--national)"></span> National day</span>
+    <span><span class="dot" style="background:var(--sunday)"></span> Sunday</span>
+    <span><span class="dot" style="background:var(--saturday-bg);border:1px solid var(--border)"></span> Saturday</span>
+    <span><span class="dot" style="background:var(--accent)"></span> Your task / reminder — click any date to add one</span>
+  </div>
+
+  <div class="months" id="months"></div>
+
+  <div class="list-section">
+    <div class="section-head">
+      <h2>Your tasks &amp; reminders</h2>
+    </div>
+    <div class="upcoming-list" id="upcomingBody"></div>
+  </div>
+
+  <div class="list-section">
+    <h2 id="listTitle">Holiday list</h2>
+    <table class="holiday-table">
+      <thead><tr><th style="width:120px">Date</th><th>Holiday</th><th style="width:90px">Type</th></tr></thead>
+      <tbody id="listBody"></tbody>
+    </table>
+  </div>
+
+  <div class="panel" id="dayPanel">
+    <div class="panel-card">
+      <h3 id="panelDateTitle">Date</h3>
+      <div class="panel-date" id="panelHoliday"></div>
+      <div id="panelItems"></div>
+      <form class="panel-form" id="panelForm">
+        <input type="text" id="panelInput" placeholder="e.g. Submit assignment, exam, meeting…" maxlength="140" autocomplete="off">
+        <button type="submit">Add</button>
+      </form>
+      <button type="button" class="panel-close" id="panelClose">Close</button>
+    </div>
+  </div>
+
+  <footer>
+    Poya (full-moon) dates for 2027 — and a few for 2026 — follow the Sinhalese lunar calendar and may shift by a day if the government revises the gazette closer to the date. Compiled from the Department of Government Printing gazette, the Central Bank of Sri Lanka's bank-holiday circulars, and other holiday references.
+  </footer>
+</div>
+
+<script>
+const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+// type: poya | festival | national
+const HOLIDAYS = {
+  2026: [
+    ["2026-01-03","Duruthu Full Moon Poya Day","poya"],
+    ["2026-01-15","Tamil Thai Pongal Day","festival"],
+    ["2026-02-01","Navam Full Moon Poya Day","poya"],
+    ["2026-02-04","Independence Day","national"],
+    ["2026-02-15","Mahasivarathri Day","festival"],
+    ["2026-03-02","Madin Full Moon Poya Day","poya"],
+    ["2026-03-21","Eid-ul-Fitr (Ramazan Festival Day)","festival"],
+    ["2026-04-01","Bak Full Moon Poya Day","poya"],
+    ["2026-04-03","Good Friday","festival"],
+    ["2026-04-13","Day prior to Sinhala &amp; Tamil New Year","festival"],
+    ["2026-04-14","Sinhala &amp; Tamil New Year Day","festival"],
+    ["2026-05-01","May Day / Vesak Full Moon Poya Day","poya"],
+    ["2026-05-02","Day following Vesak Full Moon Poya Day","poya"],
+    ["2026-05-28","Eid-al-Adha (Hajji Festival Day)","festival"],
+    ["2026-05-30","Adhi-Vap Full Moon Poya Day","poya"],
+    ["2026-06-29","Poson Full Moon Poya Day","poya"],
+    ["2026-07-29","Esala Full Moon Poya Day","poya"],
+    ["2026-08-26","Milad-Un-Nabi (Prophet's Birthday)","festival"],
+    ["2026-08-27","Nikini Full Moon Poya Day","poya"],
+    ["2026-09-26","Binara Full Moon Poya Day","poya"],
+    ["2026-10-25","Vap Full Moon Poya Day","poya"],
+    ["2026-11-08","Deepavali Festival Day","festival"],
+    ["2026-11-24","Ill Full Moon Poya Day","poya"],
+    ["2026-12-23","Unduvap Full Moon Poya Day","poya"],
+    ["2026-12-25","Christmas Day","festival"]
+  ],
+  2027: [
+    ["2027-01-15","Tamil Thai Pongal Day","festival"],
+    ["2027-01-22","Duruthu Full Moon Poya Day","poya"],
+    ["2027-02-04","Independence Day","national"],
+    ["2027-02-20","Navam Full Moon Poya Day","poya"],
+    ["2027-03-06","Mahasivarathri Day","festival"],
+    ["2027-03-10","Eid-ul-Fitr (Ramazan Festival Day)","festival"],
+    ["2027-03-21","Madin Full Moon Poya Day","poya"],
+    ["2027-03-26","Good Friday","festival"],
+    ["2027-04-13","Day prior to Sinhala &amp; Tamil New Year","festival"],
+    ["2027-04-14","Sinhala &amp; Tamil New Year Day","festival"],
+    ["2027-04-20","Bak Full Moon Poya Day","poya"],
+    ["2027-05-01","May Day","national"],
+    ["2027-05-17","Eid-al-Adha (Hajji Festival Day)","festival"],
+    ["2027-05-19","Vesak Full Moon Poya Day","poya"],
+    ["2027-05-20","Day following Vesak Full Moon Poya Day","poya"],
+    ["2027-06-18","Poson Full Moon Poya Day","poya"],
+    ["2027-07-18","Esala Full Moon Poya Day","poya"],
+    ["2027-08-15","Milad-Un-Nabi (Prophet's Birthday)","festival"],
+    ["2027-08-16","Nikini Full Moon Poya Day","poya"],
+    ["2027-09-15","Binara Full Moon Poya Day","poya"],
+    ["2027-10-15","Vap Full Moon Poya Day","poya"],
+    ["2027-10-28","Deepavali Festival Day","festival"],
+    ["2027-11-13","Ill Full Moon Poya Day","poya"],
+    ["2027-12-13","Unduvap Full Moon Poya Day","poya"],
+    ["2027-12-25","Christmas Day","festival"]
+  ]
+};
+
+const years = Object.keys(HOLIDAYS).map(Number).sort();
+let currentYear = years[0];
+// default to the year containing today's date if available, else first with upcoming data
+const now = new Date();
+if (HOLIDAYS[now.getFullYear()]) currentYear = now.getFullYear();
+else if (years.includes(now.getFullYear()+1)) currentYear = now.getFullYear()+1;
+
+// ---- personal reminders, kept per-browser in localStorage ----
+const STORAGE_KEY = 'sl_calendar_reminders_v1';
+let selectedDate = null;
+
+function loadReminders(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  }catch(e){ return {}; }
+}
+function saveReminders(data){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }catch(e){ /* storage unavailable, continue without persisting */ }
+}
+let REMINDERS = loadReminders();
+
+function addReminder(dateStr, text){
+  if (!text.trim()) return;
+  if (!REMINDERS[dateStr]) REMINDERS[dateStr] = [];
+  REMINDERS[dateStr].push(text.trim());
+  saveReminders(REMINDERS);
+}
+function deleteReminder(dateStr, idx){
+  if (!REMINDERS[dateStr]) return;
+  REMINDERS[dateStr].splice(idx,1);
+  if (REMINDERS[dateStr].length===0) delete REMINDERS[dateStr];
+  saveReminders(REMINDERS);
+}
+
+function holidayMapForYear(year){
+  const map = {};
+  (HOLIDAYS[year]||[]).forEach(([date,name,type])=>{ map[date] = {name,type}; });
+  return map;
+}
+
+function isToday(y,m,d){
+  return now.getFullYear()===y && now.getMonth()===m && now.getDate()===d;
+}
+
+function renderTabs(){
+  const el = document.getElementById('yearTabs');
+  el.innerHTML = '';
+  years.forEach(y=>{
+    const btn = document.createElement('button');
+    btn.textContent = y;
+    if (y===currentYear) btn.classList.add('active');
+    btn.onclick = ()=>{ currentYear = y; render(); };
+    el.appendChild(btn);
+  });
+}
+
+function renderMonths(){
+  const container = document.getElementById('months');
+  container.innerHTML = '';
+  const hmap = holidayMapForYear(currentYear);
+
+  for (let m=0; m<12; m++){
+    const first = new Date(currentYear, m, 1);
+    const daysInMonth = new Date(currentYear, m+1, 0).getDate();
+    const startDay = (first.getDay() + 6) % 7; // Monday-first: 0 = Mon ... 6 = Sun
+
+    const monthDiv = document.createElement('div');
+    monthDiv.className = 'month';
+
+    const h2 = document.createElement('h2');
+    h2.innerHTML = `${MONTH_NAMES[m]} <small>${currentYear}</small>`;
+    monthDiv.appendChild(h2);
+
+    const table = document.createElement('table');
+    const thead = document.createElement('thead');
+    thead.innerHTML = '<tr>' + ['M','T','W','T','F','S','S'].map(d=>`<th>${d}</th>`).join('') + '</tr>';
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    let row = document.createElement('tr');
+    for (let i=0;i<startDay;i++){
+      const td = document.createElement('td');
+      td.className = 'pad';
+      td.textContent = '.';
+      row.appendChild(td);
+    }
+    for (let d=1; d<=daysInMonth; d++){
+      const dow = (startDay + d - 1) % 7;
+      const dateStr = `${currentYear}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const td = document.createElement('td');
+      let cls = '';
+      if (dow===5) cls += ' saturday';
+      if (dow===6) cls += ' sunday';
+      const h = hmap[dateStr];
+      let title = '';
+      if (h){
+        cls += ' holiday ' + h.type;
+        title = h.name;
+      }
+      td.className = cls.trim();
+      if (title) td.title = title;
+      const cellSpan = document.createElement('span');
+      cellSpan.className = 'cell';
+      cellSpan.textContent = d;
+      if (REMINDERS[dateStr] && REMINDERS[dateStr].length){
+        const mark = document.createElement('span');
+        mark.className = 'mark';
+        cellSpan.appendChild(mark);
+      }
+      cellSpan.onclick = ()=> openDayPanel(dateStr, h);
+      td.appendChild(cellSpan);
+      if (isToday(currentYear, m, d)){
+        td.classList.add('today');
+      }
+      row.appendChild(td);
+      if ((startDay + d) % 7 === 0){
+        tbody.appendChild(row);
+        row = document.createElement('tr');
+      }
+    }
+    if (row.children.length>0){
+      while (row.children.length < 7){
+        const td = document.createElement('td');
+        td.className = 'pad';
+        td.textContent = '.';
+        row.appendChild(td);
+      }
+      tbody.appendChild(row);
+    }
+    table.appendChild(tbody);
+    monthDiv.appendChild(table);
+    container.appendChild(monthDiv);
+  }
+}
+
+function renderList(){
+  document.getElementById('listTitle').textContent = `Holiday list — ${currentYear}`;
+  const tbody = document.getElementById('listBody');
+  tbody.innerHTML = '';
+  const fmt = new Intl.DateTimeFormat('en-GB', {weekday:'short', day:'numeric', month:'short'});
+  (HOLIDAYS[currentYear]||[]).forEach(([date,name,type])=>{
+    const d = new Date(date+'T00:00:00');
+    const tr = document.createElement('tr');
+    const label = type==='poya' ? 'Poya' : type==='national' ? 'National' : 'Festival';
+    tr.innerHTML = `<td>${fmt.format(d)}</td><td>${name}</td><td><span class="tag ${type}">${label}</span></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function allHolidaysFlat(){
+  const out = [];
+  Object.keys(HOLIDAYS).forEach(y=> HOLIDAYS[y].forEach(([date,name,type])=> out.push({date,name,type})));
+  return out;
+}
+
+function renderUpcoming(){
+  const container = document.getElementById('upcomingBody');
+  container.innerHTML = '';
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const holidayMap = {};
+  allHolidaysFlat().forEach(h=>{ holidayMap[h.date] = h; });
+
+  // combine personal reminders (all, future-first) with upcoming holidays within next 21 days
+  const items = [];
+  Object.keys(REMINDERS).forEach(date=>{
+    REMINDERS[date].forEach((text, idx)=> items.push({date, text, mine:true, idx}));
+  });
+  const in21 = new Date(now); in21.setDate(in21.getDate()+21);
+  allHolidaysFlat().forEach(h=>{
+    if (h.date >= todayStr && new Date(h.date) <= in21){
+      items.push({date:h.date, text:h.name, mine:false});
+    }
+  });
+  items.sort((a,b)=> a.date.localeCompare(b.date));
+
+  if (items.length===0){
+    container.innerHTML = '<div class="empty-note">No tasks yet, and no holidays in the next few weeks. Click any date on the calendar to add a reminder.</div>';
+    return;
+  }
+  const fmt = new Intl.DateTimeFormat('en-GB', {weekday:'short', day:'numeric', month:'short'});
+  items.forEach(it=>{
+    const row = document.createElement('div');
+    row.className = 'upcoming-row' + (it.mine ? ' mine' : '');
+    const past = it.date < todayStr ? ' style="opacity:.55"' : '';
+    row.innerHTML = `<div class="u-date"${past}>${fmt.format(new Date(it.date+'T00:00:00'))}</div><div class="u-text"${past}>${it.text}</div>`;
+    if (it.mine){
+      const btn = document.createElement('button');
+      btn.className = 'u-del';
+      btn.textContent = '✕';
+      btn.onclick = ()=>{ deleteReminder(it.date, it.idx); render(); };
+      row.appendChild(btn);
+    }
+    container.appendChild(row);
+  });
+}
+
+function openDayPanel(dateStr, holidayInfo){
+  selectedDate = dateStr;
+  const panel = document.getElementById('dayPanel');
+  const d = new Date(dateStr+'T00:00:00');
+  const fmt = new Intl.DateTimeFormat('en-GB', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  document.getElementById('panelDateTitle').textContent = fmt.format(d);
+  document.getElementById('panelHoliday').textContent = holidayInfo ? holidayInfo.name.replace(/&amp;/g,'&') : '';
+  renderPanelItems();
+  document.getElementById('panelInput').value = '';
+  panel.classList.add('open');
+  document.getElementById('panelInput').focus();
+}
+function closeDayPanel(){
+  document.getElementById('dayPanel').classList.remove('open');
+  selectedDate = null;
+}
+function renderPanelItems(){
+  const wrap = document.getElementById('panelItems');
+  wrap.innerHTML = '';
+  const list = REMINDERS[selectedDate] || [];
+  if (list.length===0){
+    wrap.innerHTML = '<div class="empty-note" style="padding:4px 0 2px;">No reminders for this date yet.</div>';
+    return;
+  }
+  list.forEach((text, idx)=>{
+    const row = document.createElement('div');
+    row.className = 'panel-item';
+    row.innerHTML = `<span>${text}</span>`;
+    const btn = document.createElement('button');
+    btn.textContent = '✕';
+    btn.onclick = ()=>{ deleteReminder(selectedDate, idx); renderPanelItems(); renderMonths(); renderUpcoming(); };
+    row.appendChild(btn);
+    wrap.appendChild(row);
+  });
+}
+
+document.getElementById('panelForm').addEventListener('submit', (e)=>{
+  e.preventDefault();
+  const input = document.getElementById('panelInput');
+  if (!selectedDate || !input.value.trim()) return;
+  addReminder(selectedDate, input.value);
+  input.value = '';
+  renderPanelItems();
+  renderMonths();
+  renderUpcoming();
+});
+document.getElementById('panelClose').addEventListener('click', closeDayPanel);
+document.getElementById('dayPanel').addEventListener('click', (e)=>{
+  if (e.target.id === 'dayPanel') closeDayPanel();
+});
+
+function render(){
+  renderTabs();
+  renderMonths();
+  renderList();
+  renderUpcoming();
+}
+
+// ---- explicit light/dark toggle (overrides system preference, remembered per-browser) ----
+const THEME_KEY = 'sl_calendar_theme';
+function applyTheme(theme){
+  const btn = document.getElementById('themeToggle');
+  if (theme === 'light' || theme === 'dark'){
+    document.documentElement.setAttribute('data-theme', theme);
+  } else {
+    document.documentElement.removeAttribute('data-theme'); // follow system
+  }
+  const effectiveDark = theme === 'dark' || (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  if (btn) btn.textContent = effectiveDark ? '🌙' : '☀️';
+}
+function loadTheme(){
+  try{ return localStorage.getItem(THEME_KEY) || 'auto'; }catch(e){ return 'auto'; }
+}
+function saveTheme(theme){
+  try{ localStorage.setItem(THEME_KEY, theme); }catch(e){ /* continue without persisting */ }
+}
+let currentTheme = loadTheme();
+applyTheme(currentTheme);
+document.getElementById('themeToggle').addEventListener('click', ()=>{
+  const isDarkNow = document.documentElement.getAttribute('data-theme') === 'dark'
+    || (!document.documentElement.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  currentTheme = isDarkNow ? 'light' : 'dark';
+  saveTheme(currentTheme);
+  applyTheme(currentTheme);
+});
+
+render();
+</script>
+</body>
+</html>
