@@ -22,7 +22,8 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64compatible
-CloseApplications=yes
+; the app hides to the tray instead of closing, so a polite close request is not enough
+CloseApplications=force
 RestartApplications=no
 
 [Tasks]
@@ -38,6 +39,9 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "MyPlanner"; ValueData: """{app}\{#AppExe}"" --background"; Flags: uninsdeletevalue; Tasks: startup
+
+[UninstallRun]
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#AppExe}"; Flags: runhidden; RunOnceId: "CloseApp"
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Launch My Planner"; Flags: nowait postinstall skipifsilent
