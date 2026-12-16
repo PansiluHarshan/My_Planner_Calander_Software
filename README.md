@@ -41,3 +41,12 @@ Sri Lanka observes one of the highest public-holiday counts in the world — Poy
 - [ ] Google sign-in + Firestore cloud sync
 - [ ] In-app email alert toggle
 - [ ] Auto-update checker
+
+---
+
+<div align="center">
+
+**My Planner** · Latest release: **v1.1.0**
+[Download the latest version](https://github.com/PansiluHarshan/My_Planner_Calander_Software/releases/latest)
+
+</div>
