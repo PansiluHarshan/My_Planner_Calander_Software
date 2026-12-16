@@ -1,61 +1,43 @@
-# Sri Lanka Holiday Calendar — Python Desktop App
+<div align="center">
 
-This wraps your calendar in a native window using **pywebview**, then
-packages it into a Windows `.exe` with **PyInstaller** — both pure
-Python, no Node/Electron needed.
+# 🇱🇰 My Planner
 
-## 1. Install prerequisites (one-time)
+**A Sri Lankan holiday calendar + personal planner, packaged as a native Windows app.**
 
-1. Install **Python** (3.9+) from https://python.org — during install,
-   tick "Add Python to PATH".
-2. Open this folder in VS Code (or any terminal).
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white)](https://calandy-6aedb.web.app)
+[![Built with Python](https://img.shields.io/badge/built%20with-Python-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/PansiluHarshan/My_Planner_Calander_Software?color=c98a4c)](https://github.com/PansiluHarshan/My_Planner_Calander_Software/releases/latest)
 
-## 2. Install dependencies
+**[🌐 Website](https://calandy-6aedb.web.app)** · **[⬇ Download for Windows](https://github.com/PansiluHarshan/My_Planner_Calander_Software/releases/latest)** · **[📖 Setup Guide](SETUP.md)**
 
-```
-pip install -r requirements.txt
-```
+</div>
 
-On Windows, pywebview uses the **Microsoft Edge WebView2** runtime to
-render the page. It's preinstalled on almost all Windows 10/11
-machines; if it's missing, Windows will prompt you to install it (or
-grab it from https://developer.microsoft.com/microsoft-edge/webview2).
+---
 
-## 3. Try it first
+Sri Lanka observes one of the highest public-holiday counts in the world — Poya days every full moon, plus national and religious festivals. **My Planner** puts the full 2026–2027 calendar in one clean view, and layers a lightweight personal planner on top: alarm reminders and named multi-day plans, running quietly in the system tray.
 
-```
-python app.py
-```
+## ✨ Features
 
-A desktop window should open showing your calendar exactly as it
-looks in the browser — same colors, same Monday-first week, same
-click-to-add reminders, same light/dark toggle.
+| | |
+|---|---|
+| 🌕 **Sri Lanka holidays** | Poya, national & religious days for 2026–2027, color-coded |
+| 🔔 **Reminders that ring** | Set a time per task — an alarm popup fires with Snooze / Mark done / Dismiss, even while the window is closed |
+| 🎯 **Named plans** | Group days or weeks under a plan ("My Internship"), add a deadline, track tasks with a progress bar |
+| 🖥️ **System tray** | Closing the window hides to the tray — reminders keep running in the background |
+| 🌗 **Light & dark themes** | Auto-detects your system theme, with a manual toggle |
+| 📧 **Email digest (optional)** | Daily holiday/reminder summary via Gmail — real OAuth, no stored passwords |
 
-## 4. Build the .exe
+## 🚀 Getting Started
 
-```
-pyinstaller --onefile --add-data "index.html;." --name "SriLankaHolidayCalendar" app.py
-```
+...(install + build steps)...
 
-When it finishes, your app is at:
+## 🛠️ Tech Stack
 
-```
-dist\SriLankaHolidayCalendar.exe
-```
+`Python` · `pywebview` · `pystray` · `tkinter` · `PyInstaller` · `Gmail API + OAuth` · `Firebase Hosting`
 
-Double-click it to run — no Python installation needed on the machine
-you copy it to (everything is bundled into that one file).
+## 🗺️ Roadmap
 
-## Notes
-
-- Your reminders are stored by the page itself (in the embedded
-  browser's local storage), same as the web version — they persist
-  between launches of this app, on this machine.
-- To change the calendar's content, colors, or behavior later, just
-  edit `index.html` in this folder and re-run the `pyinstaller`
-  command — no changes to `app.py` needed.
-- `--onefile` makes a single .exe but it's a bit slower to start
-  (it unpacks to a temp folder each run). If you'd rather have a
-  faster-starting folder of files instead, drop `--onefile`.
-- To give it a custom icon, add an `.ico` file to this folder and
-  add `--icon "youricon.ico"` to the pyinstaller command above.
+- [ ] Google sign-in + Firestore cloud sync
+- [ ] In-app email alert toggle
+- [ ] Auto-update checker
