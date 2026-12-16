@@ -1,7 +1,7 @@
 ; Inno Setup script — builds MyPlanner-Setup-<version>.exe, a normal Windows installer.
 ; Get Inno Setup (free): https://jrsoftware.org/isdl.php   then run build.ps1 (it calls this).
 #define AppName "My Planner"
-#define AppVersion "1.2.0"
+#define AppVersion "1.3.0"
 #define AppExe "MyPlanner.exe"
 
 [Setup]

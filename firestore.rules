@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read, create, delete: if request.auth != null && request.auth.uid == uid;
+      // an old app version must not replace encrypted data with readable data
+      allow update: if request.auth != null && request.auth.uid == uid
+        && (!('enc' in resource.data)
+            || 'enc' in request.resource.data
+            || 'encOffAt' in request.resource.data);
+    }
+  }
+}

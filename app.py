@@ -35,7 +35,8 @@ def _cloud_call(fn, *args):
         result = fn(*args)
         return {"ok": True, "result": result}
     except cloud.CloudError as e:
-        return {"ok": False, "error": str(e), "offline": e.offline, "reauth": e.reauth}
+        return {"ok": False, "error": str(e), "offline": e.offline, "reauth": e.reauth,
+                "locked": e.locked}
     except Exception as e:  # never let an unexpected error break the page
         return {"ok": False, "error": f"Unexpected error: {e}", "offline": False, "reauth": False}
 
@@ -44,7 +45,7 @@ DATA_DIR = os.path.join(os.path.expanduser("~"), ".sl_holiday_calendar")
 REMINDERS_FILE = os.path.join(DATA_DIR, "reminders.json")
 PLANS_FILE = os.path.join(DATA_DIR, "plans.json")
 
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 PREFS_FILE = os.path.join(DATA_DIR, "prefs.json")
 INSTANCE_PORT = 47653           # used to make sure only one My Planner runs at a time
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -167,7 +168,8 @@ class Api:
     # ---- Google account + cloud sync + Gmail alerts (see cloud.py) ----
     def get_account(self):
         return {"account": cloud.public_account(), "setup": cloud.setup_status(),
-                "gmailReady": cloud.gmail_ready()}
+                "gmailReady": cloud.gmail_ready(),
+                "encrypted": cloud.encryption_on_this_pc()}
 
     def google_sign_in(self):
         return _cloud_call(cloud.google_sign_in)
@@ -180,6 +182,18 @@ class Api:
 
     def cloud_push(self, data_json: str):
         return _cloud_call(cloud.push, data_json)
+
+    def enable_encryption(self, passphrase: str, data_json: str):
+        return _cloud_call(cloud.enable_encryption, passphrase, data_json)
+
+    def unlock_encryption(self, secret: str):
+        return _cloud_call(cloud.unlock_encryption, secret)
+
+    def change_passphrase(self, passphrase: str):
+        return _cloud_call(cloud.change_passphrase, passphrase)
+
+    def disable_encryption(self, data_json: str):
+        return _cloud_call(cloud.disable_encryption, data_json)
 
     def enable_email_alerts(self):
         return _cloud_call(cloud.enable_email_alerts)

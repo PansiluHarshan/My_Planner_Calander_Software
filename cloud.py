@@ -31,6 +31,8 @@ import urllib.parse
 import urllib.request
 from email.mime.text import MIMEText
 
+import e2e
+
 # Google sometimes returns the scopes in a different form than requested;
 # don't treat that as an error.
 os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
@@ -55,10 +57,11 @@ HTTP_TIMEOUT = 20
 
 
 class CloudError(Exception):
-    def __init__(self, message: str, offline: bool = False, reauth: bool = False):
+    def __init__(self, message: str, offline: bool = False, reauth: bool = False, locked: bool = False):
         super().__init__(message)
         self.offline = offline
         self.reauth = reauth
+        self.locked = locked
 
 
 # ---------------------------------------------------------------- files
@@ -335,6 +338,7 @@ def sign_out():
             pass
     for p in [SESSION_FILE, TOKEN_FILE] + MIRROR_FILES:
         _remove(p)
+    e2e.forget_local()
     ncfg = _read_json(NOTIFIER_CONFIG_FILE)
     if isinstance(ncfg, dict) and ncfg.get("recipient_email"):
         ncfg["recipient_email"] = ""
@@ -357,42 +361,171 @@ def _firestore_error(status, data) -> CloudError:
     return CloudError(f"Cloud sync error {status}: {msg}")
 
 
-def pull() -> dict:
+def _context():
     session = load_session()
     if not session:
         raise CloudError("Not signed in.", reauth=True)
     cfg = firebase_config()
-    token = _firebase_id_token(session)
-    status, data = _http("GET", _doc_url(cfg, session["uid"]), headers={"Authorization": f"Bearer {token}"})
+    auth = {"Authorization": f"Bearer {_firebase_id_token(session)}"}
+    return session, _doc_url(cfg, session["uid"]), auth
+
+
+def _get_fields(url, auth):
+    """The user's document as {name: string value}, or None if there isn't one yet."""
+    status, data = _http("GET", url, headers=auth)
     if status == 404 and "Document" in _err_message(data):
-        return {"exists": False}
+        return None
     if status != 200:
         raise _firestore_error(status, data)
-    fields = data.get("fields", {})
-    return {
-        "exists": True,
-        "data": fields.get("data", {}).get("stringValue", "{}"),
-        "updatedAt": int(fields.get("updatedAt", {}).get("integerValue", "0")),
-    }
+    return {k: v.get("stringValue", v.get("integerValue", "")) for k, v in data.get("fields", {}).items()}
+
+
+def _patch(session, url, auth, values: dict):
+    values = dict(values, email=session.get("email", ""))
+    fields = {k: ({"integerValue": str(v)} if isinstance(v, int) else {"stringValue": v})
+              for k, v in values.items()}
+    # no update mask: the document is replaced, so old readable data is removed
+    status, data = _http("PATCH", url, {"fields": fields}, headers=auth)
+    if status != 200:
+        raise _firestore_error(status, data)
+
+
+def _encrypted_values(uid, key, header, data_json, now):
+    # updatedAt stays 0 on purpose: versions before 1.3 then never treat this as
+    # newer data, so they can't replace what's on their PC with nothing.
+    return {"enc": json.dumps(header), "cipher": e2e.encrypt(uid, key, data_json),
+            "updatedAt": 0, "encUpdatedAt": now}
+
+
+LOCKED_MESSAGE = "Your synced data is encrypted. Enter your passphrase to unlock it on this PC."
+
+
+def _open_encrypted(uid, fields):
+    """(plaintext, local key entry), or (None, None) if this PC can't read it."""
+    header = json.loads(fields["enc"])
+    local = e2e.load_local(uid)
+    if not local or local["header"].get("keyId") != header.get("keyId"):
+        return None, None
+    try:
+        return e2e.decrypt(uid, local["key"], fields.get("cipher", "")), local
+    except e2e.WrongSecret:
+        return None, None
+
+
+def pull() -> dict:
+    session, url, auth = _context()
+    uid = session["uid"]
+    fields = _get_fields(url, auth)
+    if fields is None:
+        return {"exists": False, "encrypted": e2e.load_local(uid) is not None}
+    if "enc" in fields:
+        updated = int(fields.get("encUpdatedAt") or 0)
+        text, local = _open_encrypted(uid, fields)
+        if text is None:
+            return {"exists": True, "locked": True, "encrypted": True, "updatedAt": updated}
+        e2e.save_local(uid, local["key"], json.loads(fields["enc"]))  # passphrase may have changed
+        return {"exists": True, "encrypted": True, "data": text, "updatedAt": updated}
+    result = {"exists": True, "encrypted": False, "data": fields.get("data", "{}"),
+              "updatedAt": int(fields.get("updatedAt") or 0)}
+    if e2e.load_local(uid):
+        if fields.get("encOffAt"):  # turned off on another PC
+            e2e.forget_local()
+        else:  # something older overwrote it with readable data: encrypt it again
+            result.update(encrypted=True, needsEncrypt=True)
+    return result
 
 
 def push(data_json: str) -> int:
+    session, url, auth = _context()
+    uid = session["uid"]
+    fields = _get_fields(url, auth) or {}
+    now = int(time.time() * 1000)
+    local = e2e.load_local(uid)
+    if "enc" in fields:
+        header = json.loads(fields["enc"])
+        if not local or local["header"].get("keyId") != header.get("keyId"):
+            raise CloudError(LOCKED_MESSAGE, locked=True)  # never overwrite what we can't read
+        _patch(session, url, auth, _encrypted_values(uid, local["key"], header, data_json, now))
+    elif local and not fields.get("encOffAt"):
+        _patch(session, url, auth, _encrypted_values(uid, local["key"], local["header"], data_json, now))
+    else:
+        values = {"data": data_json, "updatedAt": now}
+        if fields.get("encOffAt"):
+            values["encOffAt"] = int(fields["encOffAt"])
+            e2e.forget_local()
+        _patch(session, url, auth, values)
+    return now
+
+
+# ---------------------------------------------------------------- end-to-end encryption
+
+def encryption_on_this_pc() -> bool:
     session = load_session()
-    if not session:
-        raise CloudError("Not signed in.", reauth=True)
-    cfg = firebase_config()
-    token = _firebase_id_token(session)
-    updated_at = int(time.time() * 1000)
-    body = {"fields": {
-        "data": {"stringValue": data_json},
-        "updatedAt": {"integerValue": str(updated_at)},
-        "email": {"stringValue": session.get("email", "")},
-    }}
-    status, data = _http("PATCH", _doc_url(cfg, session["uid"]), body,
-                         headers={"Authorization": f"Bearer {token}"})
-    if status != 200:
-        raise _firestore_error(status, data)
-    return updated_at
+    return bool(session and e2e.load_local(session["uid"]))
+
+
+def enable_encryption(passphrase: str, data_json: str) -> dict:
+    session, url, auth = _context()
+    uid = session["uid"]
+    if "enc" in (_get_fields(url, auth) or {}):
+        raise CloudError("Encryption is already on for this account. Enter your passphrase instead.", locked=True)
+    try:
+        key, header, recovery = e2e.new_key(uid, passphrase)
+    except ValueError as e:
+        raise CloudError(str(e))
+    now = int(time.time() * 1000)
+    e2e.save_local(uid, key, header)  # first, so the key can't be lost after uploading
+    try:
+        _patch(session, url, auth, _encrypted_values(uid, key, header, data_json, now))
+    except CloudError:
+        e2e.forget_local()
+        raise
+    return {"recoveryKey": recovery, "updatedAt": now}
+
+
+def unlock_encryption(secret: str) -> bool:
+    session, url, auth = _context()
+    uid = session["uid"]
+    fields = _get_fields(url, auth) or {}
+    if "enc" not in fields:
+        raise CloudError("This account isn't encrypted.")
+    header = json.loads(fields["enc"])
+    try:
+        key = e2e.unlock(uid, header, secret.strip())
+    except e2e.WrongSecret:
+        raise CloudError("That passphrase or recovery key isn't right.")
+    e2e.save_local(uid, key, header)
+    return True
+
+
+def change_passphrase(passphrase: str) -> int:
+    session, url, auth = _context()
+    uid = session["uid"]
+    fields = _get_fields(url, auth) or {}
+    if "enc" not in fields:
+        raise CloudError("This account isn't encrypted.")
+    text, local = _open_encrypted(uid, fields)
+    if text is None:
+        raise CloudError(LOCKED_MESSAGE, locked=True)
+    try:
+        header = e2e.rewrap(uid, json.loads(fields["enc"]), local["key"], passphrase)
+    except ValueError as e:
+        raise CloudError(str(e))
+    now = int(time.time() * 1000)
+    _patch(session, url, auth, _encrypted_values(uid, local["key"], header, text, now))
+    e2e.save_local(uid, local["key"], header)
+    return now
+
+
+def disable_encryption(data_json: str) -> int:
+    session, url, auth = _context()
+    fields = _get_fields(url, auth) or {}
+    if "enc" in fields and _open_encrypted(session["uid"], fields)[0] is None:
+        raise CloudError(LOCKED_MESSAGE, locked=True)
+    now = int(time.time() * 1000)
+    _patch(session, url, auth, {"data": data_json, "updatedAt": now, "encOffAt": now})
+    e2e.forget_local()
+    return now
 
 
 # ---------------------------------------------------------------- Gmail

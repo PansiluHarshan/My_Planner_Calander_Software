@@ -95,12 +95,17 @@ Everything lives in one Google project that you own. It's free.
    service cloud.firestore {
      match /databases/{database}/documents {
        match /users/{uid} {
-         allow read, write: if request.auth != null && request.auth.uid == uid;
+         allow read, create, delete: if request.auth != null && request.auth.uid == uid;
+         // an old app version must not replace encrypted data with readable data
+         allow update: if request.auth != null && request.auth.uid == uid
+           && (!('enc' in resource.data)
+               || 'enc' in request.resource.data
+               || 'encOffAt' in request.resource.data);
        }
      }
    }
    ```
-   (Each person can only read and write their own planner.)
+   (Each person can only read and write their own planner. The same rules are in `firestore.rules`.)
 4. **⚙ Project settings → General**: copy the **Project ID** and the
    **Web API Key**. Copy `firebase_config.example.json` to
    **`firebase_config.json`** in this folder and paste them in.
@@ -179,7 +184,7 @@ Part B.
 .uild.ps1
 ```
 This makes `dist\MyPlanner.exe` (and, if [Inno Setup](https://jrsoftware.org/isdl.php)
-is installed, a normal Windows installer `installer_output\MyPlanner-Setup-1.2.0.exe`
+is installed, a normal Windows installer `installer_output\MyPlanner-Setup-1.3.0.exe`
 that adds a Start-menu entry, an optional desktop shortcut, an optional
 "start with Windows" and an uninstaller). Before building, put
 `firebase_config.json` and `credentials.json` in this folder so sign-in
@@ -318,3 +323,19 @@ file, and drop the `-Argument`.
   to delete if you want a clean slate (you'll just need to
   re-approve Gmail access and re-run `--configure` once). holidays.json
   itself stays in this project folder next to notifier.py.
+
+---
+
+## End-to-end encryption (optional, version 1.3 and newer)
+
+**Settings → Encrypt my synced data → Turn on**, then choose a passphrase and save the recovery key.
+
+- Tasks, plans and settings are encrypted on the PC (AES-256-GCM) before upload. The data key is
+  stored online only wrapped by the passphrase (scrypt) and by the recovery key.
+- On another PC: sign in with Google, then enter the passphrase or the recovery key once.
+- The PC keeps the key protected by Windows (DPAPI), so it doesn't ask again.
+- Lost both the passphrase and the recovery key, with no PC still unlocked: the online data cannot
+  be recovered. **Delete account** and start again.
+- Not covered: name, email, sync time and data size; reminder emails; files and backups on the PC.
+- All of a user's PCs need 1.3 or newer. Publish `firestore.rules` so older versions can't
+  overwrite encrypted data.

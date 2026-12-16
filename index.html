@@ -388,6 +388,13 @@
   /* ---- reminder alarm pop-up ---- */
   .alarm{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:100;padding:20px;}
   .alarm.open{display:flex;}
+  .secret-box{z-index:90;}  /* below the reminder pop-up */
+  .secret-box input[type=password],.secret-box input[type=text]{display:block;width:100%;margin-top:12px;padding:10px 12px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);color:var(--ink);font:inherit;}
+  .secret-box [hidden]{display:none !important;}
+  .secret-box code{display:block;margin-top:14px;padding:12px;border-radius:9px;border:1px dashed var(--border);background:var(--surface-2);font-size:15px;line-height:1.6;overflow-wrap:anywhere;user-select:all;}
+  .secret-check{display:flex;gap:8px;align-items:flex-start;text-align:left;margin-top:12px;font-size:13px;}
+  .secret-error{color:var(--festival);font-size:13px;margin-top:10px;min-height:1em;}
+  .sync-dot.locked{background:var(--festival);}
   .alarm-card{
     background:var(--surface);border:2px solid var(--accent);border-radius:18px;padding:24px 26px 20px;width:100%;max-width:390px;
     text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35);animation:alarmPop .25s ease-out;
@@ -551,6 +558,7 @@
       </header>
       <div class="settings-list">
         <div class="setting" id="accountSetting"></div>
+        <div class="setting" id="e2eSetting" hidden></div>
         <div class="setting">
           <div><strong>Email alerts to Gmail</strong><div class="s-desc">When a reminder rings, also email it to you — handy when you're away from this PC. Google asks your permission once to send email from your Gmail.</div></div>
           <div style="display:flex;gap:8px;align-items:center;">
@@ -625,6 +633,23 @@
     <button type="button" class="btn primary" id="planSave" disabled>Save plan</button>
     <button type="button" class="btn" id="selClear">Clear</button>
     <button type="button" class="btn" id="selCancel">Cancel</button>
+  </div>
+
+  <div class="alarm secret-box" id="secretBox" role="dialog" aria-modal="true" aria-labelledby="secretTitle">
+    <form class="alarm-card" id="secretForm" autocomplete="off">
+      <h3 id="secretTitle"></h3>
+      <div class="alarm-meta" id="secretText"></div>
+      <input type="password" id="secretOne" autocomplete="off" spellcheck="false">
+      <input type="password" id="secretTwo" autocomplete="off" spellcheck="false" placeholder="Type it again">
+      <code id="secretCode" hidden></code>
+      <label class="secret-check" id="secretCheckRow"><input type="checkbox" id="secretCheck"> <span id="secretCheckText"></span></label>
+      <div class="secret-error" id="secretError" role="alert"></div>
+      <div class="alarm-actions">
+        <button type="button" class="btn" id="secretCopy" hidden>Copy</button>
+        <button type="button" class="btn" id="secretCancel">Cancel</button>
+        <button type="submit" class="btn primary" id="secretOk">OK</button>
+      </div>
+    </form>
   </div>
 
   <div class="alarm" id="alarm" role="alertdialog" aria-labelledby="alarmText">
@@ -1789,7 +1814,9 @@ const SYNC_META_KEY = 'sl_sync_meta_v1';   // {uid, cloudUpdatedAt, dirty, lastS
 const EMAIL_ALERTS_KEY = 'sl_calendar_email_alerts';
 let ACCOUNT = null;
 let SETUP = null;          // {ready, missing[]} from the Python side
-let syncState = 'off';     // off | signing | syncing | synced | offline | error
+let syncState = 'off';     // off | signing | syncing | synced | offline | error | locked
+let ENCRYPTED = false;     // end-to-end encryption is on for this account
+let lockAsked = false;     // only pop up the unlock box once per start
 let syncError = '';
 let applyingRemote = false;
 let pushTimer = null;
@@ -1851,7 +1878,7 @@ function applyRemote(data){
 
 async function pushNow(){
   clearTimeout(pushTimer);
-  if (!ACCOUNT) return false;
+  if (!ACCOUNT || syncState === 'locked') return false;
   setSync('syncing');
   const res = await api().cloud_push(JSON.stringify(snapshot())).catch(e=> ({ok:false, error:String(e)}));
   if (res.ok){
@@ -1861,6 +1888,7 @@ async function pushNow(){
     setSync('synced');
     return true;
   }
+  if (res.locked){ showLocked(); return false; }
   setSync(res.offline ? 'offline' : 'error', res.error);
   return false;
 }
@@ -1872,6 +1900,8 @@ async function pullNow(){
     const res = await api().cloud_pull().catch(e=> ({ok:false, error:String(e)}));
     if (!res.ok){ setSync(res.offline ? 'offline' : 'error', res.error); return; }
     const cloud = res.result;
+    if (cloud.locked){ showLocked(); return; }
+    ENCRYPTED = !!cloud.encrypted;
     const firstTimeOnThisPC = syncMeta.uid !== ACCOUNT.uid;
     if (!cloud.exists){                     // brand-new account: upload what's on this PC
       syncMeta.uid = ACCOUNT.uid; saveSyncMeta();
@@ -1886,6 +1916,11 @@ async function pullNow(){
       applyRemote(hadLocal ? mergeData(snapshot(), remote, false) : remote);
       if (hadLocal) await pushNow();
       else { syncMeta.cloudUpdatedAt = cloud.updatedAt; syncMeta.dirty = false; saveSyncMeta(); setSync('synced'); }
+      return;
+    }
+    if (cloud.needsEncrypt){               // readable copy found: merge, then store it encrypted
+      applyRemote(mergeData(snapshot(), remote, !!syncMeta.dirty));
+      await pushNow();
       return;
     }
     if (cloud.updatedAt > (syncMeta.cloudUpdatedAt || 0)){   // changed on another PC
@@ -1913,7 +1948,8 @@ async function signIn(){
 async function signOut(){
   if (!ACCOUNT) return;
   if (!confirm(`Sign out of ${ACCOUNT.email}?\n\nYour tasks and plans stay saved in your Google account and come back when you sign in again (on this or any PC). This PC's copy will be cleared.`)) return;
-  if (syncMeta.dirty && !(await pushNow())){
+  const neverSynced = syncMeta.uid !== ACCOUNT.uid;   // e.g. never unlocked here: keep this PC's copy
+  if (!neverSynced && syncMeta.dirty && !(await pushNow())){
     if (!confirm("Some recent changes couldn't be uploaded (offline?). Sign out anyway and lose them?")) return;
   }
   await api().sign_out().catch(()=>{});
@@ -1922,7 +1958,10 @@ async function signOut(){
   setEmailAlerts(false);
   syncMeta = {};
   saveSyncMeta();
-  applyRemote({reminders:{}, plans:[]});
+  ENCRYPTED = false;
+  lockAsked = false;
+  closeSecret();
+  if (!neverSynced) applyRemote({reminders:{}, plans:[]});
   setSync('off');
   toast('Signed out');
 }
@@ -1955,6 +1994,7 @@ function syncLabel(){
     case 'synced':  return 'Synced' + (syncMeta.lastSyncAt ? ` · ${new Date(syncMeta.lastSyncAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}` : '');
     case 'offline': return 'Offline — will sync when back online';
     case 'error':   return 'Sync problem — see Settings';
+    case 'locked':  return 'Locked — enter your passphrase in Settings';
     default:        return '';
   }
 }
@@ -2014,6 +2054,7 @@ function renderAccount(){
   const emailToggle = document.getElementById('emailAlerts');
   const testBtn = document.getElementById('testEmailBtn');
   document.getElementById('deleteSetting').hidden = !ACCOUNT;
+  renderEncryption();
   emailToggle.checked = getEmailAlerts() && GMAIL_READY;
   emailToggle.disabled = !ACCOUNT;
   testBtn.disabled = !ACCOUNT;
@@ -2076,6 +2117,159 @@ document.getElementById('testEmailBtn').addEventListener('click', async ()=>{
   else alert(res.error || 'Could not send the test email.');
 });
 
+// ---------- end-to-end encryption (optional) ----------
+let secretSubmit = null;     // async (first, second) => error text, or nothing when done
+function openSecret(o){
+  const $ = id=> document.getElementById(id);
+  $('secretTitle').textContent = o.title;
+  $('secretText').textContent = o.text;
+  const one = $('secretOne'), two = $('secretTwo');
+  one.value = two.value = '';
+  one.hidden = !o.input;
+  one.type = 'password';
+  one.placeholder = o.input || '';
+  two.hidden = !o.twice;
+  $('secretCode').hidden = !o.code;
+  $('secretCode').textContent = o.code || '';
+  $('secretCopy').hidden = !o.code;
+  $('secretCopy').textContent = 'Copy';
+  $('secretCheckRow').hidden = !o.check;
+  $('secretCheckText').textContent = o.check || '';
+  $('secretCheck').checked = false;
+  $('secretCancel').hidden = !!o.noCancel;
+  $('secretOk').textContent = o.ok || 'OK';
+  $('secretOk').disabled = !!o.check;
+  $('secretError').textContent = '';
+  secretSubmit = o.submit;
+  $('secretBox').classList.add('open');
+  if (o.input) one.focus();
+}
+function closeSecret(){
+  const box = document.getElementById('secretBox');
+  box.classList.remove('open');
+  ['secretOne','secretTwo'].forEach(id=> document.getElementById(id).value = '');
+  document.getElementById('secretCode').textContent = '';
+  secretSubmit = null;
+}
+document.getElementById('secretCancel').addEventListener('click', closeSecret);
+document.getElementById('secretCheck').addEventListener('change', e=>{ document.getElementById('secretOk').disabled = !e.target.checked; });
+document.getElementById('secretCopy').addEventListener('click', e=>{
+  navigator.clipboard.writeText(document.getElementById('secretCode').textContent)
+    .then(()=> e.target.textContent = 'Copied').catch(()=> e.target.textContent = 'Select the text and copy it');
+});
+document.getElementById('secretForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  if (!secretSubmit) return;
+  const ok = document.getElementById('secretOk'), err = document.getElementById('secretError');
+  ok.disabled = true; err.textContent = '';
+  const submit = secretSubmit;
+  const problem = await submit(document.getElementById('secretOne').value, document.getElementById('secretTwo').value);
+  if (problem){ err.textContent = problem; ok.disabled = false; }
+  else if (secretSubmit === submit) closeSecret();   // unless another box was opened next
+});
+
+function showLocked(){
+  ENCRYPTED = true;
+  setSync('locked');
+  if (!lockAsked){ lockAsked = true; askUnlock(); }
+}
+function askUnlock(){
+  openSecret({
+    title:'🔒 Unlock your planner',
+    text:'Your synced data is encrypted. Enter your passphrase (or your recovery key) to see it on this PC.',
+    input:'Passphrase or recovery key', ok:'Unlock',
+    submit: async secret=>{
+      const res = await api().unlock_encryption(secret).catch(e=> ({ok:false, error:String(e)}));
+      if (!res.ok) return res.error || 'Could not unlock.';
+      setSync('syncing');
+      await pullNow();
+      toast('Unlocked');
+    }
+  });
+}
+function newPassphraseError(a, b){
+  if (a.length < 8) return 'Use at least 8 characters.';
+  if (a !== b) return "The two passphrases don't match.";
+  return '';
+}
+async function askEnable(){
+  await pullNow();   // start from the newest copy
+  if (syncState !== 'synced'){ toast('Connect and sync first, then turn on encryption'); return; }
+  openSecret({
+    title:'Turn on encryption',
+    text:'Choose a passphrase. Your tasks and plans are encrypted on this PC before they are uploaded, so nobody else can read them online. If you lose both the passphrase and the recovery key, the online data cannot be recovered. All your PCs need version 1.3 or newer.',
+    input:'New passphrase (8 characters or more)', twice:true, ok:'Encrypt',
+    submit: async (a, b)=>{
+      const bad = newPassphraseError(a, b);
+      if (bad) return bad;
+      clearTimeout(pushTimer);
+      const res = await api().enable_encryption(a, JSON.stringify(snapshot())).catch(e=> ({ok:false, error:String(e)}));
+      if (!res.ok) return res.error || 'Could not turn on encryption.';
+      ENCRYPTED = true;
+      syncMeta.cloudUpdatedAt = res.result.updatedAt; syncMeta.dirty = false; saveSyncMeta();
+      setSync('synced');
+      openSecret({
+        title:'Save your recovery key',
+        text:'This is the only way back in if you forget your passphrase. Write it down or keep it in a password manager. It will not be shown again.',
+        code: res.result.recoveryKey, check:'I have saved my recovery key', ok:'Done', noCancel:true,
+        submit: async ()=>{ toast('Encryption is on'); }
+      });
+    }
+  });
+}
+function askChange(){
+  openSecret({
+    title:'Change passphrase',
+    text:'Choose a new passphrase. Your recovery key stays the same.',
+    input:'New passphrase (8 characters or more)', twice:true, ok:'Change',
+    submit: async (a, b)=>{
+      const bad = newPassphraseError(a, b);
+      if (bad) return bad;
+      await pullNow();
+      const res = await api().change_passphrase(a).catch(e=> ({ok:false, error:String(e)}));
+      if (!res.ok) return res.error || 'Could not change the passphrase.';
+      syncMeta.cloudUpdatedAt = res.result; saveSyncMeta();
+      toast('Passphrase changed');
+    }
+  });
+}
+function askDisable(){
+  openSecret({
+    title:'Turn off encryption',
+    text:'Your tasks and plans will be saved online in readable form again. The app owner could then technically view them.',
+    check:'I understand', ok:'Turn off',
+    submit: async ()=>{
+      await pullNow();
+      if (syncState !== 'synced') return 'Connect and sync first.';
+      const res = await api().disable_encryption(JSON.stringify(snapshot())).catch(e=> ({ok:false, error:String(e)}));
+      if (!res.ok) return res.error || 'Could not turn off encryption.';
+      ENCRYPTED = false;
+      syncMeta.cloudUpdatedAt = res.result; syncMeta.dirty = false; saveSyncMeta();
+      setSync('synced');
+      toast('Encryption is off');
+    }
+  });
+}
+function renderEncryption(){
+  const set = document.getElementById('e2eSetting');
+  set.hidden = !(ACCOUNT && hasApi('enable_encryption'));
+  set.innerHTML = '';
+  if (set.hidden) return;
+  const left = el('div');
+  left.appendChild(el('strong', '', 'Encrypt my synced data'));
+  left.appendChild(el('div', 's-desc', syncState === 'locked'
+    ? 'This account is encrypted. Enter your passphrase to sync on this PC.'
+    : ENCRYPTED ? 'On. Your tasks and plans are encrypted before they leave this PC. Email alerts and files on this PC are not encrypted.'
+                : 'Off. Turn on so that only someone with your passphrase can read your tasks and plans online.'));
+  const btns = el('div');
+  btns.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+  const add = (label, fn)=>{ const b = el('button', 'btn', label); b.type = 'button'; b.onclick = fn; btns.appendChild(b); };
+  if (syncState === 'locked') add('🔒 Enter passphrase', askUnlock);
+  else if (ENCRYPTED){ add('Change passphrase', askChange); add('Turn off', askDisable); }
+  else add('Turn on', askEnable);
+  set.append(left, btns);
+}
+
 // ---------- desktop-only settings: tray, start with Windows, version, delete account ----------
 async function loadPrefs(){
   if (!hasApi('get_prefs')) return;
@@ -2099,11 +2293,14 @@ document.getElementById('deleteAccountBtn').addEventListener('click', async ()=>
 
 This cannot be undone.`)) return;
   if ((prompt('Type DELETE to confirm') || '').trim() !== 'DELETE') return;
+  const ACCOUNT_UID = ACCOUNT.uid;
   const res = await api().delete_account().catch(e=> ({ok:false, error:String(e)}));
   if (!res.ok){ alert(res.error || 'Could not delete the account.'); return; }
   ACCOUNT = null; GMAIL_READY = false; setEmailAlerts(false);
+  const neverSynced = syncMeta.uid !== ACCOUNT_UID;
   syncMeta = {}; saveSyncMeta();
-  applyRemote({reminders:{}, plans:[]});
+  ENCRYPTED = false; lockAsked = false;
+  if (!neverSynced) applyRemote({reminders:{}, plans:[]});
   setSync('off');
   toast('Your account was deleted');
 });
@@ -2115,6 +2312,7 @@ async function initAccount(){
   SETUP = info.setup;
   ACCOUNT = info.account || null;
   GMAIL_READY = !!info.gmailReady;
+  ENCRYPTED = !!info.encrypted;
   if (!GMAIL_READY) setEmailAlerts(false);
   if (!ACCOUNT && syncMeta.uid){ syncMeta = {}; saveSyncMeta(); }
   renderAccount();
