@@ -1,0 +1,16 @@
+# private configuration - never commit
+credentials.json
+firebase_config.json
+token.json
+session.json
+config.json
+client_secret*.json
+
+# build output
+build/
+dist/
+installer_output/
+website/downloads/
+__pycache__/
+.firebase/
+*.bak*

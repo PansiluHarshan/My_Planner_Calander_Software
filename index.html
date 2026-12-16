@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Sri Lanka Holiday Calendar</title>
+<title>My Planner – Personal calendar for you!</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root{
@@ -78,9 +78,126 @@
 
   *{box-sizing:border-box;}
   html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);}
-  body{padding:28px 20px 56px;}
+  body{padding:0;}
 
-  .wrap{max-width:1160px;margin:0 auto;}
+  /* ---- app shell: sidebar + one view at a time ---- */
+  .app{display:flex;min-height:100vh;}
+  .sidebar{
+    width:236px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto;
+    background:var(--surface-2);border-right:1px solid var(--border);
+    display:flex;flex-direction:column;gap:18px;padding:20px 12px 16px;
+  }
+  .brand{display:flex;align-items:center;gap:10px;padding:0 8px;}
+  .brand-icon{font-size:26px;}
+  .brand-name{font-family:var(--font-display);font-weight:600;font-size:18px;}
+  .brand-sub{font-size:11.5px;color:var(--ink-soft);}
+  .nav{display:flex;flex-direction:column;gap:3px;}
+  .nav button{
+    display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:none;background:transparent;color:var(--ink);
+    font:600 14px var(--font-body);padding:10px 12px;border-radius:10px;cursor:pointer;transition:background .15s;
+  }
+  .nav button:hover{background:var(--surface);}
+  .nav button.active{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.1);}
+  .nav .ni{width:20px;text-align:center;}
+  .nav .nl{flex:1;white-space:nowrap;}
+  .badge{background:var(--accent);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;min-width:20px;text-align:center;}
+  .badge.warn{background:var(--festival);}
+  .badge:empty{display:none;}
+  .side-next{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;font-size:13px;line-height:1.45;}
+  .side-next:empty{display:none;}
+  .sn-h{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);font-weight:700;margin-bottom:4px;}
+  .sn-t{font-weight:600;overflow-wrap:anywhere;}
+  .sn-w{color:var(--accent);font-size:12px;font-weight:600;margin-top:2px;}
+  .account{margin-top:auto;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;font-size:13px;}
+  .acc-row{display:flex;align-items:center;gap:9px;cursor:pointer;}
+  .avatar{width:34px;height:34px;border-radius:50%;flex-shrink:0;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;overflow:hidden;}
+  .avatar img{width:100%;height:100%;object-fit:cover;}
+  .acc-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .acc-mail{font-size:11.5px;color:var(--ink-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .acc-info{min-width:0;flex:1;}
+  .sync-line{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-soft);margin-top:8px;}
+  .sync-dot{width:8px;height:8px;border-radius:50%;background:var(--ink-soft);flex-shrink:0;}
+  .sync-dot.synced{background:var(--poya);}
+  .sync-dot.syncing,.sync-dot.signing{background:var(--accent);animation:pulse 1s ease-in-out infinite;}
+  .sync-dot.offline{background:var(--saturday-ink);}
+  .sync-dot.error{background:var(--festival);}
+  @keyframes pulse{50%{opacity:.3}}
+  .gbtn{
+    display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:9px 12px;border-radius:10px;cursor:pointer;
+    border:1px solid var(--border);background:#fff;color:#3c4043;font:600 13.5px var(--font-body);
+  }
+  .gbtn:hover{box-shadow:0 1px 4px rgba(0,0,0,.18);}
+  .gbtn:disabled{opacity:.6;cursor:default;}
+  .gbtn svg{width:18px;height:18px;flex-shrink:0;}
+  .acc-hint{font-size:11.5px;color:var(--ink-soft);margin-top:7px;line-height:1.4;}
+  .switch{position:relative;display:inline-block;width:42px;height:24px;flex-shrink:0;}
+  .switch input{opacity:0;width:0;height:0;}
+  .switch span{position:absolute;inset:0;background:var(--border);border-radius:999px;cursor:pointer;transition:background .15s;}
+  .switch span::before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:transform .15s;}
+  .switch input:checked + span{background:var(--accent);}
+  .switch input:checked + span::before{transform:translateX(18px);}
+  .switch input:disabled + span{opacity:.5;cursor:default;}
+  .side-foot{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink-soft);padding:0 6px;}
+  .main{flex:1;min-width:0;padding:28px 28px 56px;}
+  .view{display:none;max-width:1160px;margin:0 auto;}
+  .view.active{display:block;animation:viewIn .18s ease-out;}
+  @keyframes viewIn{from{transform:translateY(6px)}to{transform:none}}
+  .head-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+
+  /* ---- Today dashboard ---- */
+  .today-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;align-items:start;}
+  .tcard{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 16px 12px;}
+  .tcard h3{font-family:var(--font-display);font-size:17px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;}
+  .tcard h3 small{font-family:var(--font-body);font-size:12px;color:var(--ink-soft);font-weight:500;}
+  .task-row{display:flex;align-items:center;gap:9px;padding:7px 2px;border-bottom:1px solid var(--border);font-size:14px;}
+  .task-row:last-child{border-bottom:none;}
+  .task-row .tr-when{font-size:12px;color:var(--ink-soft);font-weight:600;min-width:62px;flex-shrink:0;white-space:nowrap;}
+  .task-row .tr-text{flex:1;min-width:0;overflow-wrap:anywhere;}
+  .task-row.overdue .tr-when{color:var(--festival);}
+  .done-text{text-decoration:line-through;opacity:.5;}
+  .chk{width:17px;height:17px;accent-color:var(--accent);cursor:pointer;flex-shrink:0;margin:0;}
+  .quick-add{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;}
+  .quick-add .txt{flex:1 1 160px;min-width:0;}
+  .countdown{font-family:var(--font-display);font-size:36px;font-weight:600;color:var(--accent);line-height:1.1;}
+  .mini-plan{margin-bottom:12px;}
+  .mini-plan:last-child{margin-bottom:2px;}
+  .mini-plan .mp-top{display:flex;justify-content:space-between;font-size:13.5px;font-weight:600;margin-bottom:4px;gap:8px;}
+  .mini-plan .mp-top span:last-child{color:var(--ink-soft);font-weight:500;font-size:12px;white-space:nowrap;}
+  .mini-plan .progress{margin-bottom:0;}
+
+  /* ---- Settings ---- */
+  .settings-list{display:flex;flex-direction:column;gap:12px;max-width:680px;}
+  .setting{
+    background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;
+    display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;font-size:14px;
+  }
+  .setting .s-desc{font-size:12.5px;color:var(--ink-soft);margin-top:3px;max-width:420px;}
+
+  .btn.danger{color:var(--festival);border-color:var(--festival);}
+  .btn.danger:hover{background:var(--festival);color:#fff;}
+  [hidden]{display:none !important;}
+  .toast{
+    position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;z-index:120;
+    background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-size:13.5px;font-weight:600;transition:all .2s;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%);}
+
+  @media (max-width:760px){
+    .app{flex-direction:column;}
+    .sidebar{
+      position:sticky;top:0;z-index:30;width:100%;height:auto;flex-direction:row;align-items:center;gap:6px;
+      padding:8px 10px;border-right:none;border-bottom:1px solid var(--border);overflow-x:auto;
+    }
+    .brand-name,.brand-sub,.side-next,.side-foot span,.acc-info,.sync-line,.acc-hint{display:none;}
+    .account{margin:0 0 0 auto;padding:4px;border:none;background:none;}
+    .gbtn span{display:none;}
+    .brand{padding:0 4px;}
+    .nav{flex-direction:row;}
+    .nav .nl{display:none;}
+    .nav button{width:auto;padding:8px 10px;}
+    .side-foot{margin:0 0 0 auto;padding:0;}
+    .main{padding:18px 14px 56px;}
+  }
 
   header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:14px;margin-bottom:22px;}
   h1{font-family:var(--font-display);font-weight:600;font-size:clamp(26px,4vw,38px);margin:0;letter-spacing:-0.01em;}
@@ -199,6 +316,91 @@
 
   footer{margin-top:34px;font-size:12px;color:var(--ink-soft);line-height:1.6;}
 
+  /* ---- buttons & small inputs ---- */
+  .btn{font-family:var(--font-body);font-weight:600;font-size:13.5px;padding:8px 14px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);color:var(--ink);cursor:pointer;white-space:nowrap;}
+  .btn:hover{border-color:var(--accent);}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .btn.small{padding:5px 10px;font-size:12.5px;}
+  .btn:disabled{opacity:.5;cursor:default;}
+  input[type=time],input[type=date],.txt,select.sel-in{
+    font-family:var(--font-body);padding:7px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--ink);font-size:13.5px;
+  }
+  .panel-card{max-width:440px;overflow-x:hidden;}
+  .panel-form{flex-wrap:wrap;}
+  .panel-form input[type=text]{min-width:0;flex:1 1 100%;}
+  .panel-form input[type=time]{flex:1 1 auto;}
+  .t-in{padding:3px 5px !important;font-size:12.5px !important;flex-shrink:0;}
+  .default-time{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-soft);flex-wrap:wrap;}
+  .panel-item .pi-text{flex:1;min-width:0;overflow-wrap:anywhere;}
+  .upcoming-row.past .u-date,.upcoming-row.past .u-text{opacity:.55;}
+  .u-time-label{font-size:12px;color:var(--ink-soft);width:84px;flex-shrink:0;}
+  .chip{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;color:#fff;margin-left:8px;vertical-align:1px;}
+
+  /* ---- plan bars + day/week selection on the calendar ---- */
+  td .plan-bar{position:absolute;left:0;right:0;bottom:0;height:4px;pointer-events:none;}
+  th.wk,td.wk{display:none;width:20px;}
+  body.selecting th.wk,body.selecting td.wk{display:table-cell;}
+  td.wk button{border:none;background:var(--surface-2);color:var(--ink-soft);border-radius:5px;width:18px;height:22px;cursor:pointer;font-size:10px;padding:0;}
+  td.wk button:hover{background:var(--accent);color:#fff;}
+  body.selecting .months{user-select:none;}
+  body.selecting td .cell{cursor:cell;}
+  td.sel .cell{background:var(--accent) !important;color:#fff !important;font-weight:700;}
+  body.selecting{padding-bottom:170px;}
+  .select-btn.on{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .select-bar{
+    position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:40;display:none;align-items:center;gap:10px;flex-wrap:wrap;
+    background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.2);
+    width:min(980px,calc(100% - 24px));
+  }
+  body.selecting .select-bar{display:flex;}
+  .sb-info{flex:1 1 240px;font-size:13.5px;}
+  .sb-info #selRange{color:var(--ink-soft);margin-left:6px;}
+  .sb-hint{color:var(--ink-soft);font-size:12px;margin-top:3px;}
+  .select-bar .txt{flex:1 1 200px;}
+  .select-bar input[type=color]{width:38px;height:34px;padding:2px;border:1px solid var(--border);border-radius:8px;background:var(--bg);cursor:pointer;}
+
+  /* ---- My plans ---- */
+  .plans-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;}
+  .plan-card{background:var(--surface);border:1px solid var(--border);border-left:6px solid var(--accent);border-radius:14px;padding:12px 16px 14px;}
+  .plan-top{display:flex;align-items:center;gap:6px;}
+  .plan-name{
+    flex:1;min-width:0;font-family:var(--font-display);font-size:18px;font-weight:600;border:1px solid transparent;background:transparent;
+    color:var(--ink);padding:3px 6px;margin-left:-7px;border-radius:7px;
+  }
+  .plan-name:hover,.plan-name:focus{border-color:var(--border);background:var(--bg);outline:none;}
+  .icon-btn{border:none;background:none;color:var(--ink-soft);cursor:pointer;font-size:15px;padding:2px 5px;}
+  .icon-btn:hover{color:var(--festival);}
+  .plan-meta{font-size:12.5px;color:var(--ink-soft);margin:2px 0 10px;line-height:1.5;}
+  .plan-status{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-soft);margin-bottom:4px;}
+  .progress{height:6px;background:var(--surface-2);border-radius:999px;overflow:hidden;margin-bottom:14px;}
+  .progress span{display:block;height:100%;}
+  .plan-tasks-h{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);margin-bottom:6px;}
+  .plan-card .empty-note{padding:2px 0 6px;font-size:13px;}
+  .plan-task{display:flex;align-items:center;gap:8px;font-size:13.5px;background:var(--surface-2);border-radius:8px;padding:5px 6px 5px 9px;margin-bottom:5px;}
+  .plan-task .pt-date{font-size:12px;font-weight:600;color:var(--ink-soft);white-space:nowrap;}
+  .plan-task .pt-text{flex:1;min-width:0;overflow-wrap:anywhere;}
+  .plan-task.past{opacity:.55;}
+  .plan-add{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+  .plan-add .txt{flex:1 1 100%;}
+  .plan-add input[type=date],.plan-add input[type=time]{flex:1 1 0;min-width:0;}
+  .plan-actions{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap;}
+
+  /* ---- reminder alarm pop-up ---- */
+  .alarm{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:100;padding:20px;}
+  .alarm.open{display:flex;}
+  .alarm-card{
+    background:var(--surface);border:2px solid var(--accent);border-radius:18px;padding:24px 26px 20px;width:100%;max-width:390px;
+    text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35);animation:alarmPop .25s ease-out;
+  }
+  .alarm-bell{font-size:46px;display:inline-block;animation:alarmRing 1.4s ease-in-out infinite;transform-origin:50% 12%;}
+  .alarm-when{color:var(--accent);font-weight:700;font-size:14px;margin-top:6px;}
+  .alarm-card h3{font-family:var(--font-display);font-size:22px;margin:8px 0 4px;overflow-wrap:anywhere;}
+  .alarm-meta{color:var(--ink-soft);font-size:13px;}
+  .alarm-actions{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:18px;flex-wrap:wrap;}
+  .alarm-more{font-size:12px;color:var(--ink-soft);margin-top:10px;min-height:1em;}
+  @keyframes alarmRing{0%,60%,100%{transform:rotate(0)}10%{transform:rotate(16deg)}20%{transform:rotate(-14deg)}30%{transform:rotate(10deg)}40%{transform:rotate(-8deg)}50%{transform:rotate(4deg)}}
+  @keyframes alarmPop{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
+
   @media (max-width:480px){
     .months{grid-template-columns:1fr 1fr;}
     header{flex-direction:column;align-items:flex-start;}
@@ -206,44 +408,198 @@
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div>
-      <h1>Sri Lanka Holiday Calendar</h1>
-      <div class="subtitle">Public, bank &amp; mercantile holidays — Poya days, national and religious festivals</div>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-icon">🗓️</div>
+      <div><div class="brand-name">My Planner</div><div class="brand-sub">Personal calendar for you!</div></div>
     </div>
-    <div style="display:flex;align-items:center;gap:10px;">
-      <div class="year-tabs" id="yearTabs"></div>
+    <nav class="nav" id="nav">
+      <button type="button" data-view="today"><span class="ni">☀️</span><span class="nl">Today</span><span class="badge" id="badgeToday"></span></button>
+      <button type="button" data-view="calendar"><span class="ni">📅</span><span class="nl">Calendar</span></button>
+      <button type="button" data-view="plans"><span class="ni">🎯</span><span class="nl">My plans</span><span class="badge" id="badgePlans"></span></button>
+      <button type="button" data-view="tasks"><span class="ni">✅</span><span class="nl">Tasks &amp; reminders</span><span class="badge warn" id="badgeTasks" title="Overdue"></span></button>
+      <button type="button" data-view="holidays"><span class="ni">🌕</span><span class="nl">Holidays</span></button>
+      <button type="button" data-view="settings"><span class="ni">⚙️</span><span class="nl">Settings</span></button>
+    </nav>
+    <div class="side-next" id="sideNext"></div>
+    <div class="account" id="accountBox"></div>
+    <div class="side-foot">
       <button id="themeToggle" type="button" aria-label="Toggle light/dark theme"
-        style="width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--ink);font-size:16px;cursor:pointer;">☀️</button>
+        style="width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:16px;cursor:pointer;">☀️</button>
+      <span>Light / dark</span>
     </div>
-  </header>
+  </aside>
 
-  <div class="legend">
-    <span><span class="dot" style="background:var(--poya)"></span> Full Moon Poya Day</span>
-    <span><span class="dot" style="background:var(--festival)"></span> Religious / cultural festival</span>
-    <span><span class="dot" style="background:var(--national)"></span> National day</span>
-    <span><span class="dot" style="background:var(--sunday)"></span> Sunday</span>
-    <span><span class="dot" style="background:var(--saturday-bg);border:1px solid var(--border)"></span> Saturday</span>
-    <span><span class="dot" style="background:var(--accent)"></span> Your task / reminder — click any date to add one</span>
-  </div>
+  <main class="main">
+    <!-- ===== Today ===== -->
+    <section class="view" data-view="today">
+      <header>
+        <div>
+          <h1 id="todayTitle">Today</h1>
+          <div class="subtitle" id="todaySub"></div>
+        </div>
+      </header>
+      <div class="today-grid">
+        <div class="tcard">
+          <h3>Today's tasks <small id="todayCount"></small></h3>
+          <div id="todayTasks"></div>
+          <form class="quick-add" id="quickAdd">
+            <input type="text" class="txt" id="quickText" placeholder="Quick add a task for today…" maxlength="140" autocomplete="off">
+            <input type="time" id="quickTime">
+            <button type="submit" class="btn primary small">Add</button>
+          </form>
+        </div>
+        <div class="tcard">
+          <h3>Overdue</h3>
+          <div id="overdueList"></div>
+        </div>
+        <div class="tcard">
+          <h3>Active plans</h3>
+          <div id="activePlans"></div>
+        </div>
+        <div class="tcard">
+          <h3>Next 7 days</h3>
+          <div id="weekAhead"></div>
+        </div>
+        <div class="tcard">
+          <h3>Next holiday</h3>
+          <div id="nextHoliday"></div>
+        </div>
+      </div>
+    </section>
 
-  <div class="months" id="months"></div>
+    <!-- ===== Calendar ===== -->
+    <section class="view" data-view="calendar">
+      <header>
+        <div>
+          <h1>Calendar</h1>
+          <div class="subtitle">Sri Lanka public, bank &amp; mercantile holidays — click any date to add a task</div>
+        </div>
+        <div class="head-actions">
+          <div class="year-tabs" id="yearTabs"></div>
+          <button id="selectModeBtn" type="button" class="btn select-btn" title="Select days or whole weeks and save them as a plan">📅 Select days</button>
+        </div>
+      </header>
 
-  <div class="list-section">
-    <div class="section-head">
-      <h2>Your tasks &amp; reminders</h2>
-    </div>
-    <div class="upcoming-list" id="upcomingBody"></div>
-  </div>
+      <div class="legend">
+        <span><span class="dot" style="background:var(--poya)"></span> Full Moon Poya Day</span>
+        <span><span class="dot" style="background:var(--festival)"></span> Religious / cultural festival</span>
+        <span><span class="dot" style="background:var(--national)"></span> National day</span>
+        <span><span class="dot" style="background:var(--sunday)"></span> Sunday</span>
+        <span><span class="dot" style="background:var(--saturday-bg);border:1px solid var(--border)"></span> Saturday</span>
+        <span><span class="dot" style="background:var(--accent)"></span> Your task / reminder</span>
+        <span><span style="display:inline-block;width:16px;height:4px;border-radius:2px;background:var(--national)"></span> Plan period</span>
+      </div>
 
-  <div class="list-section">
-    <h2 id="listTitle">Holiday list</h2>
-    <table class="holiday-table">
-      <thead><tr><th style="width:120px">Date</th><th>Holiday</th><th style="width:90px">Type</th></tr></thead>
-      <tbody id="listBody"></tbody>
-    </table>
-  </div>
+      <div class="months" id="months"></div>
+    </section>
+
+    <!-- ===== My plans ===== -->
+    <section class="view" data-view="plans" id="plansSection">
+      <header>
+        <div>
+          <h1>My plans</h1>
+          <div class="subtitle">Internships, projects, exam weeks — named periods with their own deadlines</div>
+        </div>
+        <button type="button" class="btn primary" id="newPlanBtn">＋ New plan — select days / weeks</button>
+      </header>
+      <div class="plans-list" id="plansList"></div>
+    </section>
+
+    <!-- ===== Tasks ===== -->
+    <section class="view" data-view="tasks">
+      <header>
+        <div>
+          <h1>Tasks &amp; reminders</h1>
+          <div class="subtitle">Each task rings at its time — 9:00 AM unless you change it</div>
+        </div>
+        <div class="year-tabs" id="taskFilter">
+          <button type="button" data-filter="upcoming">Upcoming</button>
+          <button type="button" data-filter="all">All</button>
+          <button type="button" data-filter="done">Done</button>
+        </div>
+      </header>
+      <div class="upcoming-list" id="upcomingBody"></div>
+    </section>
+
+    <!-- ===== Holidays ===== -->
+    <section class="view" data-view="holidays">
+      <header>
+        <div>
+          <h1 id="listTitle">Holiday list</h1>
+          <div class="subtitle" id="holidaySub"></div>
+        </div>
+        <div class="year-tabs" id="yearTabs2"></div>
+      </header>
+      <table class="holiday-table">
+        <thead><tr><th style="width:130px">Date</th><th>Holiday</th><th style="width:110px">In</th><th style="width:90px">Type</th></tr></thead>
+        <tbody id="listBody"></tbody>
+      </table>
+      <footer>
+        Poya (full-moon) dates for 2027 — and a few for 2026 — follow the Sinhalese lunar calendar and may shift by a day if the government revises the gazette closer to the date. Compiled from the Department of Government Printing gazette, the Central Bank of Sri Lanka's bank-holiday circulars, and other holiday references.
+      </footer>
+    </section>
+
+    <!-- ===== Settings ===== -->
+    <section class="view" data-view="settings">
+      <header>
+        <div>
+          <h1>Settings</h1>
+          <div class="subtitle">Reminder defaults and your data</div>
+        </div>
+      </header>
+      <div class="settings-list">
+        <div class="setting" id="accountSetting"></div>
+        <div class="setting">
+          <div><strong>Email alerts to Gmail</strong><div class="s-desc">When a reminder rings, also email it to you — handy when you're away from this PC. Google asks your permission once to send email from your Gmail.</div></div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <label class="switch"><input type="checkbox" id="emailAlerts"><span></span></label>
+            <button type="button" class="btn small" id="testEmailBtn">✉ Send test</button>
+          </div>
+        </div>
+        <div class="setting">
+          <div><strong>Default reminder time</strong><div class="s-desc">New tasks ring at this time. You can still change each task's time.</div></div>
+          <input type="time" id="defaultTime">
+        </div>
+        <div class="setting">
+          <div><strong>Default snooze</strong><div class="s-desc">Pre-selected snooze length on the reminder pop-up.</div></div>
+          <select class="sel-in" id="defaultSnooze">
+            <option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option>
+            <option value="30">30 min</option><option value="60">1 hour</option>
+          </select>
+        </div>
+        <div class="setting">
+          <div><strong>Reminder sound</strong><div class="s-desc">Play the alarm tone once to check your volume.</div></div>
+          <button type="button" class="btn" id="testTone">🔔 Test sound</button>
+        </div>
+        <div class="setting">
+          <div><strong>Backup</strong><div class="s-desc">Save all your tasks, plans and settings to a file, or restore them from one (e.g. on a new PC).</div></div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn" id="exportBtn">⬇ Export</button>
+            <button type="button" class="btn" id="importBtn">⬆ Import</button>
+            <input type="file" id="importFile" accept=".json,application/json" hidden>
+          </div>
+        </div>
+        <div class="setting" id="bgSetting" hidden>
+          <div><strong>Keep running in the background</strong><div class="s-desc">Closing the window hides My Planner in the system tray (next to the clock) so your reminders still ring. Right-click the tray icon to quit.</div></div>
+          <label class="switch"><input type="checkbox" id="closeToTray"><span></span></label>
+        </div>
+        <div class="setting" id="startSetting" hidden>
+          <div><strong>Start with Windows</strong><div class="s-desc">Open My Planner quietly in the tray when you sign in to your PC.</div></div>
+          <label class="switch"><input type="checkbox" id="startWithWindows"><span></span></label>
+        </div>
+        <div class="setting">
+          <div><strong>Clear completed tasks</strong><div class="s-desc">Remove every task you've ticked as done.</div></div>
+          <button type="button" class="btn" id="clearDoneBtn">🧹 Clear done</button>
+        </div>
+        <div class="setting danger" id="deleteSetting" hidden>
+          <div><strong>Delete my account</strong><div class="s-desc">Permanently removes your account and everything saved online (tasks, plans, settings). This can't be undone.</div></div>
+          <button type="button" class="btn danger" id="deleteAccountBtn">🗑 Delete account</button>
+        </div>
+        <div class="s-desc" id="aboutLine" style="padding:4px 4px 0;">My Planner</div>
+      </div>
+    </section>
 
   <div class="panel" id="dayPanel">
     <div class="panel-card">
@@ -252,15 +608,50 @@
       <div id="panelItems"></div>
       <form class="panel-form" id="panelForm">
         <input type="text" id="panelInput" placeholder="e.g. Submit assignment, exam, meeting…" maxlength="140" autocomplete="off">
+        <input type="time" id="panelTime" title="Reminder time (default 9:00 AM)">
         <button type="submit">Add</button>
       </form>
       <button type="button" class="panel-close" id="panelClose">Close</button>
     </div>
   </div>
 
-  <footer>
-    Poya (full-moon) dates for 2027 — and a few for 2026 — follow the Sinhalese lunar calendar and may shift by a day if the government revises the gazette closer to the date. Compiled from the Department of Government Printing gazette, the Central Bank of Sri Lanka's bank-holiday circulars, and other holiday references.
-  </footer>
+  <div class="select-bar" id="selectBar">
+    <div class="sb-info">
+      <strong id="selCount">0 days selected</strong><span id="selRange"></span>
+      <div class="sb-hint">Click days, drag across them, Shift+click for a range, or use ▸ to pick a whole week.</div>
+    </div>
+    <input type="text" class="txt" id="planName" placeholder="Plan name, e.g. My Internship" maxlength="60">
+    <input type="color" id="planColor" value="#7c9cbe" title="Plan colour">
+    <button type="button" class="btn primary" id="planSave" disabled>Save plan</button>
+    <button type="button" class="btn" id="selClear">Clear</button>
+    <button type="button" class="btn" id="selCancel">Cancel</button>
+  </div>
+
+  <div class="alarm" id="alarm" role="alertdialog" aria-labelledby="alarmText">
+    <div class="alarm-card">
+      <div class="alarm-bell">🔔</div>
+      <div class="alarm-when" id="alarmWhen"></div>
+      <h3 id="alarmText"></h3>
+      <div class="alarm-meta" id="alarmMeta"></div>
+      <div class="alarm-actions">
+        <select class="sel-in" id="snoozeMins" title="Snooze for">
+          <option value="5">5 min</option>
+          <option value="10" selected>10 min</option>
+          <option value="15">15 min</option>
+          <option value="30">30 min</option>
+          <option value="60">1 hour</option>
+        </select>
+        <button type="button" class="btn" id="alarmSnooze">😴 Snooze</button>
+        <button type="button" class="btn" id="alarmDone">✓ Mark done</button>
+        <button type="button" class="btn primary" id="alarmDismiss">Dismiss</button>
+      </div>
+      <div class="alarm-more" id="alarmMore"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  </main>
 </div>
 
 <script>
@@ -331,33 +722,210 @@ const now = new Date();
 if (HOLIDAYS[now.getFullYear()]) currentYear = now.getFullYear();
 else if (years.includes(now.getFullYear()+1)) currentYear = now.getFullYear()+1;
 
-// ---- personal reminders, kept per-browser in localStorage ----
+// ---------- small helpers ----------
+const pad2 = n => String(n).padStart(2,'0');
+const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const todayStr = () => ymd(new Date());
+const parseYmd = s => new Date(s+'T00:00:00');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+const decodeAmp = s => String(s).replace(/&amp;/g,'&');
+function hasApi(fn){ return !!(window.pywebview && window.pywebview.api && window.pywebview.api[fn]); }
+function fmtTime(t){ // "14:05" -> "2:05 PM"
+  const [h,m] = String(t||'09:00').split(':').map(Number);
+  return `${((h+11)%12)+1}:${pad2(m)} ${h<12?'AM':'PM'}`;
+}
+const fmtShort = new Intl.DateTimeFormat('en-GB', {weekday:'short', day:'numeric', month:'short'});
+const fmtLong  = new Intl.DateTimeFormat('en-GB', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+function el(tag, cls, text){
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+// ---------- default reminder time (9:00 AM unless changed) ----------
+const DEFAULT_TIME_KEY = 'sl_calendar_default_time';
+function getDefaultTime(){ try{ return localStorage.getItem(DEFAULT_TIME_KEY) || '09:00'; }catch(e){ return '09:00'; } }
+function setDefaultTime(t){ try{ localStorage.setItem(DEFAULT_TIME_KEY, t); }catch(e){ /* continue without persisting */ } if (typeof markDirty === 'function') markDirty(); }
+
+// ---------- personal reminders, kept per-browser in localStorage ----------
+// Shape: { "YYYY-MM-DD": [ {id, text, time:"HH:MM", dismissed, snoozeUntil?, planId?}, ... ] }
+// Older versions stored plain strings; those are upgraded on load and get the 9:00 AM time.
 const STORAGE_KEY = 'sl_calendar_reminders_v1';
 let selectedDate = null;
 
+function dueMs(date, r){ return new Date(`${date}T${r.time}:00`).getTime(); }
+function normalizeReminders(data){
+  const out = {};
+  if (!data || typeof data !== 'object') return out;
+  Object.keys(data).forEach(date=>{
+    if (!Array.isArray(data[date])) return;
+    const list = data[date].map(r=>{
+      const obj = typeof r === 'string' ? {text:r} : Object.assign({}, r);
+      if (!obj.id) obj.id = uid();
+      if (!/^\d{2}:\d{2}$/.test(obj.time || '')) obj.time = '09:00';
+      obj.text = String(obj.text || '');
+      // something that was already in the past when first seen shouldn't suddenly start ringing
+      if (obj.dismissed === undefined) obj.dismissed = dueMs(date, obj) <= Date.now();
+      return obj;
+    }).filter(r=> r.text.trim());
+    if (list.length) out[date] = list;
+  });
+  return out;
+}
 function loadReminders(){
   try{
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
+    return normalizeReminders(raw ? JSON.parse(raw) : {});
   }catch(e){ return {}; }
 }
 function saveReminders(data){
   try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }catch(e){ /* storage unavailable, continue without persisting */ }
+  // also hand a copy to the Python side (when running inside the desktop app)
+  // so the background email notifier can read it even while the app is closed.
+  if (hasApi('sync_reminders')) window.pywebview.api.sync_reminders(JSON.stringify(data)).catch(()=>{});
+  if (typeof markDirty === 'function') markDirty();
 }
 let REMINDERS = loadReminders();
 
-function addReminder(dateStr, text){
-  if (!text.trim()) return;
-  if (!REMINDERS[dateStr]) REMINDERS[dateStr] = [];
-  REMINDERS[dateStr].push(text.trim());
+function sortDay(date){ REMINDERS[date].sort((a,b)=> a.time.localeCompare(b.time)); }
+function addReminder(dateStr, text, time, planId){
+  text = (text || '').trim();
+  if (!text) return null;
+  const r = {id:uid(), text, time: time || getDefaultTime()};
+  if (planId) r.planId = planId;
+  r.dismissed = dueMs(dateStr, r) <= Date.now(); // a time that has already passed won't ring
+  (REMINDERS[dateStr] = REMINDERS[dateStr] || []).push(r);
+  sortDay(dateStr);
+  saveReminders(REMINDERS);
+  return r;
+}
+function findReminder(id){
+  for (const date of Object.keys(REMINDERS)){
+    const r = REMINDERS[date].find(x=> x.id === id);
+    if (r) return {date, r};
+  }
+  return null;
+}
+function deleteReminder(id){
+  const f = findReminder(id);
+  if (!f) return;
+  REMINDERS[f.date] = REMINDERS[f.date].filter(x=> x.id !== id);
+  if (!REMINDERS[f.date].length) delete REMINDERS[f.date];
   saveReminders(REMINDERS);
 }
-function deleteReminder(dateStr, idx){
-  if (!REMINDERS[dateStr]) return;
-  REMINDERS[dateStr].splice(idx,1);
-  if (REMINDERS[dateStr].length===0) delete REMINDERS[dateStr];
+function setReminderTime(id, time){
+  const f = findReminder(id);
+  if (!f || !/^\d{2}:\d{2}$/.test(time || '')) return;
+  f.r.time = time;
+  delete f.r.snoozeUntil;
+  delete f.r.emailed;
+  f.r.dismissed = dueMs(f.date, f.r) <= Date.now(); // re-arm it if the new time is still ahead
+  sortDay(f.date);
   saveReminders(REMINDERS);
 }
+function setDone(id, done){
+  const f = findReminder(id);
+  if (!f) return;
+  f.r.done = !!done;
+  if (done){ f.r.dismissed = true; delete f.r.snoozeUntil; }
+  saveReminders(REMINDERS);
+}
+function allTasks(){
+  const out = [];
+  Object.keys(REMINDERS).forEach(date=> REMINDERS[date].forEach(r=> out.push({date, r})));
+  return out.sort((a,b)=> a.date.localeCompare(b.date) || a.r.time.localeCompare(b.r.time));
+}
+function doneCheckbox(r, after){
+  const c = document.createElement('input');
+  c.type = 'checkbox';
+  c.className = 'chk';
+  c.checked = !!r.done;
+  c.title = r.done ? 'Mark as not done' : 'Mark as done';
+  c.addEventListener('change', ()=>{ setDone(r.id, c.checked); if (after) after(); else render(); });
+  return c;
+}
+// Mon–Fri that aren't public holidays
+const HOLIDAY_SET = new Set(Object.values(HOLIDAYS).flat().map(h=> h[0]));
+function isWorkingDay(dateStr){
+  const dow = parseYmd(dateStr).getDay();
+  return dow !== 0 && dow !== 6 && !HOLIDAY_SET.has(dateStr);
+}
+
+// ---------- My plans: named sets of days / weeks (e.g. "My Internship") ----------
+// Shape: [ {id, name, color, dates:["YYYY-MM-DD", ...]} ]
+const PLANS_KEY = 'sl_calendar_plans_v1';
+const PLAN_COLORS = ['#7c9cbe','#7fb38e','#9b8ac4','#d6b25a','#d08396','#5fa8a8','#c98a4c'];
+function loadPlans(){
+  try{
+    const p = JSON.parse(localStorage.getItem(PLANS_KEY) || '[]');
+    return Array.isArray(p) ? p.filter(x=> x && Array.isArray(x.dates)) : [];
+  }catch(e){ return []; }
+}
+function savePlans(){
+  try{ localStorage.setItem(PLANS_KEY, JSON.stringify(PLANS)); }catch(e){ /* continue without persisting */ }
+  if (hasApi('sync_plans')) window.pywebview.api.sync_plans(JSON.stringify(PLANS)).catch(()=>{});
+  if (typeof markDirty === 'function') markDirty();
+}
+let PLANS = loadPlans();
+function planById(id){ return PLANS.find(p=> p.id === id); }
+
+// groups sorted dates into consecutive [start, end] blocks
+function dateRanges(dates){
+  const ranges = [];
+  [...dates].sort().forEach(d=>{
+    const last = ranges[ranges.length-1];
+    if (last){
+      const next = parseYmd(last[1]); next.setDate(next.getDate()+1);
+      if (ymd(next) === d){ last[1] = d; return; }
+    }
+    ranges.push([d, d]);
+  });
+  return ranges;
+}
+const fmtDM  = new Intl.DateTimeFormat('en-GB', {day:'numeric', month:'short'});
+const fmtDMY = new Intl.DateTimeFormat('en-GB', {day:'numeric', month:'short', year:'numeric'});
+function fmtRange([a, b]){
+  const A = parseYmd(a), B = parseYmd(b);
+  if (a === b) return fmtDMY.format(A);
+  return `${(A.getFullYear() === B.getFullYear() ? fmtDM : fmtDMY).format(A)} – ${fmtDMY.format(B)}`;
+}
+function rangesSummary(dates, max){
+  const r = dateRanges(dates);
+  if (!r.length) return '';
+  return r.slice(0, max).map(fmtRange).join(', ') + (r.length > max ? `  +${r.length-max} more` : '');
+}
+
+// pull anything the Python side has saved (covers localStorage being reset)
+function pullFromFiles(){
+  if (hasApi('load_reminders_file')){
+    window.pywebview.api.load_reminders_file().then(json=>{
+      try{
+        const fileData = normalizeReminders(JSON.parse(json || '{}'));
+        if (Object.keys(REMINDERS).length === 0 && Object.keys(fileData).length > 0){
+          REMINDERS = fileData;
+          saveReminders(REMINDERS);
+          render();
+        }
+      }catch(e){ /* ignore malformed data */ }
+    }).catch(()=>{});
+  }
+  if (hasApi('load_plans_file')){
+    window.pywebview.api.load_plans_file().then(json=>{
+      try{
+        const fileData = JSON.parse(json || '[]');
+        if (PLANS.length === 0 && Array.isArray(fileData) && fileData.length){
+          PLANS = fileData.filter(x=> x && Array.isArray(x.dates));
+          savePlans();
+          render();
+        }
+      }catch(e){ /* ignore malformed data */ }
+    }).catch(()=>{});
+  }
+}
+// the pywebview API is injected after the page loads, so wait for it
+if (window.pywebview && window.pywebview.api) pullFromFiles();
+else window.addEventListener('pywebviewready', pullFromFiles);
 
 function holidayMapForYear(year){
   const map = {};
@@ -365,26 +933,157 @@ function holidayMapForYear(year){
   return map;
 }
 
-function isToday(y,m,d){
-  return now.getFullYear()===y && now.getMonth()===m && now.getDate()===d;
+// ---------- day / week selection mode (for building a plan) ----------
+let selecting = false;
+let selection = new Set();
+let editingPlanId = null;
+let lastClicked = null;
+let drag = null; // {adding: bool} while the mouse button is held
+
+function enterSelectMode(plan){
+  selecting = true;
+  editingPlanId = plan ? plan.id : null;
+  selection = new Set(plan ? plan.dates : []);
+  lastClicked = null;
+  document.getElementById('planName').value = plan ? plan.name : '';
+  document.getElementById('planColor').value = plan ? plan.color : PLAN_COLORS[PLANS.length % PLAN_COLORS.length];
+  document.getElementById('planSave').textContent = plan ? 'Update plan' : 'Save plan';
+  document.body.classList.add('selecting');
+  showView('calendar');
+  if (plan && plan.dates.length){
+    const y = Number([...plan.dates].sort()[0].slice(0,4));
+    if (HOLIDAYS[y]) currentYear = y;
+  }
+  render();
+  document.getElementById('months').scrollIntoView({behavior:'smooth', block:'start'});
 }
+function exitSelectMode(){
+  selecting = false;
+  selection = new Set();
+  editingPlanId = null;
+  lastClicked = null;
+  drag = null;
+  document.body.classList.remove('selecting');
+  render();
+}
+function setSel(dateStr, on){ if (on) selection.add(dateStr); else selection.delete(dateStr); }
+function selectRange(a, b){
+  const [s, e] = a < b ? [a, b] : [b, a];
+  const d = parseYmd(s);
+  while (ymd(d) <= e){ selection.add(ymd(d)); d.setDate(d.getDate()+1); }
+}
+function refreshSelectionMarks(){
+  document.querySelectorAll('td[data-date]').forEach(td=> td.classList.toggle('sel', selection.has(td.dataset.date)));
+  updateSelectBar();
+}
+function updateSelectBar(){
+  const n = selection.size;
+  document.getElementById('selCount').textContent = `${n} day${n===1?'':'s'} selected`;
+  document.getElementById('selRange').textContent = rangesSummary(selection, 3);
+  document.getElementById('planSave').disabled = n === 0;
+}
+function savePlanFromSelection(){
+  if (!selection.size) return;
+  const name = document.getElementById('planName').value.trim() || 'My plan';
+  const color = document.getElementById('planColor').value;
+  const dates = [...selection].sort();
+  const existing = editingPlanId && planById(editingPlanId);
+  if (existing){ existing.name = name; existing.color = color; existing.dates = dates; }
+  else PLANS.push({id:uid(), name, color, dates});
+  savePlans();
+  exitSelectMode();
+  showView('plans');
+  toast(existing ? 'Plan updated' : `Saved "${name}" to My plans`);
+}
+document.addEventListener('mouseup', ()=>{ drag = null; });
 
 function renderTabs(){
-  const el = document.getElementById('yearTabs');
-  el.innerHTML = '';
-  years.forEach(y=>{
-    const btn = document.createElement('button');
-    btn.textContent = y;
-    if (y===currentYear) btn.classList.add('active');
-    btn.onclick = ()=>{ currentYear = y; render(); };
-    el.appendChild(btn);
+  ['yearTabs','yearTabs2'].forEach(id=>{
+    const box = document.getElementById(id);
+    box.innerHTML = '';
+    years.forEach(y=>{
+      const btn = document.createElement('button');
+      btn.textContent = y;
+      if (y===currentYear) btn.classList.add('active');
+      btn.onclick = ()=>{ currentYear = y; render(); };
+      box.appendChild(btn);
+    });
   });
+}
+
+// ---------- sidebar navigation ----------
+const VIEWS = ['today','calendar','plans','tasks','holidays','settings'];
+let currentView = 'calendar'; // the app always opens on the calendar
+function showView(name){
+  if (!VIEWS.includes(name)) name = 'calendar';
+  currentView = name;
+  document.querySelectorAll('.view').forEach(v=> v.classList.toggle('active', v.dataset.view === name));
+  document.querySelectorAll('#nav button').forEach(b=> b.classList.toggle('active', b.dataset.view === name));
+  document.querySelector('.main').scrollTop = 0;
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('#nav button').forEach(b=> b.addEventListener('click', ()=>{
+  if (selecting && b.dataset.view !== 'calendar') exitSelectMode();
+  showView(b.dataset.view);
+}));
+
+let toastTimer = null;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> t.classList.remove('show'), 2200);
+}
+function daysUntil(dateStr){ return Math.round((parseYmd(dateStr) - parseYmd(todayStr())) / 86400000); }
+function relDay(dateStr){
+  const n = daysUntil(dateStr);
+  if (n === 0) return 'Today';
+  if (n === 1) return 'Tomorrow';
+  if (n === -1) return 'Yesterday';
+  return n > 0 ? `in ${n} days` : `${-n} days ago`;
+}
+function planProgress(p){
+  const dates = [...p.dates].sort(), tStr = todayStr(), total = dates.length;
+  const done = dates.filter(d=> d < tStr).length;
+  let status;
+  if (!total) status = 'No days selected';
+  else if (dates[0] > tStr){ const n = daysUntil(dates[0]); status = `Starts in ${n} day${n===1?'':'s'}`; }
+  else if (dates[total-1] < tStr) status = 'Finished';
+  else status = dates.includes(tStr) ? `Day ${done+1} of ${total}` : `${done} of ${total} days done`;
+  return {dates, total, done, status, pct: total ? done/total*100 : 0};
 }
 
 function renderMonths(){
   const container = document.getElementById('months');
   container.innerHTML = '';
   const hmap = holidayMapForYear(currentYear);
+  const planMap = {};
+  PLANS.forEach(p=> p.dates.forEach(d=> (planMap[d] = planMap[d] || []).push(p)));
+  const tStr = todayStr();
+
+  function newRow(){
+    const tr = document.createElement('tr');
+    tr._dates = [];
+    const wk = document.createElement('td');
+    wk.className = 'wk';
+    tr.appendChild(wk);
+    return tr;
+  }
+  function finishRow(tr){
+    if (!tr._dates.length) return;
+    const dates = tr._dates;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '▸';
+    btn.title = 'Select / unselect this whole week';
+    btn.onclick = ()=>{
+      const allOn = dates.every(d=> selection.has(d));
+      dates.forEach(d=> setSel(d, !allOn));
+      refreshSelectionMarks();
+    };
+    tr.firstChild.appendChild(btn);
+  }
 
   for (let m=0; m<12; m++){
     const first = new Date(currentYear, m, 1);
@@ -400,11 +1099,11 @@ function renderMonths(){
 
     const table = document.createElement('table');
     const thead = document.createElement('thead');
-    thead.innerHTML = '<tr>' + ['M','T','W','T','F','S','S'].map(d=>`<th>${d}</th>`).join('') + '</tr>';
+    thead.innerHTML = '<tr><th class="wk"></th>' + ['M','T','W','T','F','S','S'].map(d=>`<th>${d}</th>`).join('') + '</tr>';
     table.appendChild(thead);
 
     const tbody = document.createElement('tbody');
-    let row = document.createElement('tr');
+    let row = newRow();
     for (let i=0;i<startDay;i++){
       const td = document.createElement('td');
       td.className = 'pad';
@@ -413,63 +1112,97 @@ function renderMonths(){
     }
     for (let d=1; d<=daysInMonth; d++){
       const dow = (startDay + d - 1) % 7;
-      const dateStr = `${currentYear}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const dateStr = `${currentYear}-${pad2(m+1)}-${pad2(d)}`;
       const td = document.createElement('td');
+      td.dataset.date = dateStr;
       let cls = '';
       if (dow===5) cls += ' saturday';
       if (dow===6) cls += ' sunday';
       const h = hmap[dateStr];
-      let title = '';
+      const titles = [];
       if (h){
         cls += ' holiday ' + h.type;
-        title = h.name;
+        titles.push(decodeAmp(h.name));
       }
+      if (selection.has(dateStr)) cls += ' sel';
+      if (dateStr === tStr) cls += ' today';
       td.className = cls.trim();
-      if (title) td.title = title;
+
       const cellSpan = document.createElement('span');
       cellSpan.className = 'cell';
       cellSpan.textContent = d;
-      if (REMINDERS[dateStr] && REMINDERS[dateStr].length){
+      const rems = REMINDERS[dateStr];
+      if (rems && rems.length){
         const mark = document.createElement('span');
         mark.className = 'mark';
         cellSpan.appendChild(mark);
+        rems.forEach(r=> titles.push(`${fmtTime(r.time)} — ${r.text}`));
       }
-      cellSpan.onclick = ()=> openDayPanel(dateStr, h);
+      cellSpan.addEventListener('click', ()=>{ if (!selecting) openDayPanel(dateStr, h); });
       td.appendChild(cellSpan);
-      if (isToday(currentYear, m, d)){
-        td.classList.add('today');
+
+      const plans = planMap[dateStr];
+      if (plans){
+        const bar = document.createElement('span');
+        bar.className = 'plan-bar';
+        bar.style.background = plans.length === 1 ? plans[0].color
+          : `linear-gradient(90deg, ${plans.map((p,i)=> `${p.color} ${i/plans.length*100}% ${(i+1)/plans.length*100}%`).join(', ')})`;
+        td.appendChild(bar);
+        plans.forEach(p=> titles.push(`Plan: ${p.name}`));
       }
+      if (titles.length) td.title = titles.join('\n');
+
+      // selection mode: click / drag / shift+click to pick days
+      td.addEventListener('mousedown', (e)=>{
+        if (!selecting || e.button !== 0) return;
+        e.preventDefault();
+        if (e.shiftKey && lastClicked) selectRange(lastClicked, dateStr);
+        else { drag = {adding: !selection.has(dateStr)}; setSel(dateStr, drag.adding); }
+        lastClicked = dateStr;
+        refreshSelectionMarks();
+      });
+      td.addEventListener('mouseenter', ()=>{
+        if (selecting && drag){ setSel(dateStr, drag.adding); refreshSelectionMarks(); }
+      });
+
       row.appendChild(td);
+      row._dates.push(dateStr);
       if ((startDay + d) % 7 === 0){
+        finishRow(row);
         tbody.appendChild(row);
-        row = document.createElement('tr');
+        row = newRow();
       }
     }
-    if (row.children.length>0){
-      while (row.children.length < 7){
+    if (row._dates.length > 0){
+      while (row.children.length < 8){
         const td = document.createElement('td');
         td.className = 'pad';
         td.textContent = '.';
         row.appendChild(td);
       }
+      finishRow(row);
       tbody.appendChild(row);
     }
     table.appendChild(tbody);
     monthDiv.appendChild(table);
     container.appendChild(monthDiv);
   }
+  if (selecting) updateSelectBar();
 }
 
 function renderList(){
   document.getElementById('listTitle').textContent = `Holiday list — ${currentYear}`;
   const tbody = document.getElementById('listBody');
   tbody.innerHTML = '';
-  const fmt = new Intl.DateTimeFormat('en-GB', {weekday:'short', day:'numeric', month:'short'});
-  (HOLIDAYS[currentYear]||[]).forEach(([date,name,type])=>{
-    const d = new Date(date+'T00:00:00');
+  const tStr = todayStr();
+  const list = HOLIDAYS[currentYear] || [];
+  const weekdays = list.filter(([d])=> { const w = parseYmd(d).getDay(); return w !== 0 && w !== 6; }).length;
+  document.getElementById('holidaySub').textContent = `${list.length} holidays · ${weekdays} fall on a weekday`;
+  list.forEach(([date,name,type])=>{
     const tr = document.createElement('tr');
+    if (date < tStr) tr.style.opacity = '.5';
     const label = type==='poya' ? 'Poya' : type==='national' ? 'National' : 'Festival';
-    tr.innerHTML = `<td>${fmt.format(d)}</td><td>${name}</td><td><span class="tag ${type}">${label}</span></td>`;
+    tr.innerHTML = `<td>${fmtShort.format(parseYmd(date))}</td><td>${name}</td><td style="color:var(--ink-soft);font-size:12.5px">${date < tStr ? 'Passed' : relDay(date)}</td><td><span class="tag ${type}">${label}</span></td>`;
     tbody.appendChild(tr);
   });
 }
@@ -480,56 +1213,310 @@ function allHolidaysFlat(){
   return out;
 }
 
+function timeInput(value, onChange){
+  const inp = document.createElement('input');
+  inp.type = 'time';
+  inp.className = 't-in';
+  inp.value = value;
+  inp.title = 'Reminder time — change it to move the alarm';
+  inp.addEventListener('change', ()=> onChange(inp.value));
+  return inp;
+}
+function planChip(plan){
+  const c = el('span', 'chip', plan.name);
+  c.style.background = plan.color;
+  return c;
+}
+
+// ---------- Tasks view ----------
+let taskFilter = 'upcoming';
+document.querySelectorAll('#taskFilter button').forEach(b=> b.addEventListener('click', ()=>{ taskFilter = b.dataset.filter; renderUpcoming(); }));
+
 function renderUpcoming(){
+  document.querySelectorAll('#taskFilter button').forEach(b=> b.classList.toggle('active', b.dataset.filter === taskFilter));
   const container = document.getElementById('upcomingBody');
   container.innerHTML = '';
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-  const holidayMap = {};
-  allHolidaysFlat().forEach(h=>{ holidayMap[h.date] = h; });
+  const tStr = todayStr();
 
-  // combine personal reminders (all, future-first) with upcoming holidays within next 21 days
   const items = [];
-  Object.keys(REMINDERS).forEach(date=>{
-    REMINDERS[date].forEach((text, idx)=> items.push({date, text, mine:true, idx}));
+  allTasks().forEach(({date, r})=>{
+    if (taskFilter === 'done' && !r.done) return;
+    if (taskFilter === 'upcoming' && r.done) return; // upcoming = everything still open, including overdue
+    items.push({date, r, mine:true});
   });
-  const in21 = new Date(now); in21.setDate(in21.getDate()+21);
-  allHolidaysFlat().forEach(h=>{
-    if (h.date >= todayStr && new Date(h.date) <= in21){
-      items.push({date:h.date, text:h.name, mine:false});
-    }
-  });
-  items.sort((a,b)=> a.date.localeCompare(b.date));
+  if (taskFilter !== 'done'){
+    const in21 = new Date(); in21.setDate(in21.getDate()+21);
+    allHolidaysFlat().forEach(h=>{
+      if (h.date >= tStr && parseYmd(h.date) <= in21) items.push({date:h.date, text:decodeAmp(h.name), mine:false});
+    });
+  }
+  items.sort((a,b)=> a.date.localeCompare(b.date) || (a.mine ? a.r.time : '').localeCompare(b.mine ? b.r.time : ''));
 
   if (items.length===0){
-    container.innerHTML = '<div class="empty-note">No tasks yet, and no holidays in the next few weeks. Click any date on the calendar to add a reminder.</div>';
+    const msg = taskFilter === 'done' ? 'No completed tasks yet — tick a task to mark it done.'
+      : 'No tasks yet, and no holidays in the next few weeks. Click any date on the calendar to add a reminder.';
+    container.innerHTML = `<div class="empty-note">${msg}</div>`;
     return;
   }
-  const fmt = new Intl.DateTimeFormat('en-GB', {weekday:'short', day:'numeric', month:'short'});
   items.forEach(it=>{
-    const row = document.createElement('div');
-    row.className = 'upcoming-row' + (it.mine ? ' mine' : '');
-    const past = it.date < todayStr ? ' style="opacity:.55"' : '';
-    row.innerHTML = `<div class="u-date"${past}>${fmt.format(new Date(it.date+'T00:00:00'))}</div><div class="u-text"${past}>${it.text}</div>`;
+    const row = el('div', 'upcoming-row' + (it.mine ? ' mine' : ''));
+    if (it.date < tStr) row.classList.add('past');
+    if (it.mine) row.appendChild(doneCheckbox(it.r));
+    row.appendChild(el('div', 'u-date', fmtShort.format(parseYmd(it.date))));
     if (it.mine){
-      const btn = document.createElement('button');
-      btn.className = 'u-del';
-      btn.textContent = '✕';
-      btn.onclick = ()=>{ deleteReminder(it.date, it.idx); render(); };
+      row.appendChild(timeInput(it.r.time, v=>{ setReminderTime(it.r.id, v); render(); }));
+    } else {
+      row.appendChild(el('div', 'u-time-label', 'Holiday'));
+    }
+    const text = el('div', 'u-text' + (it.mine && it.r.done ? ' done-text' : ''), it.mine ? it.r.text : it.text);
+    const plan = it.mine && it.r.planId && planById(it.r.planId);
+    if (plan) text.appendChild(planChip(plan));
+    if (it.mine && !it.r.done && it.date < tStr){
+      const od = el('span', 'chip', 'Overdue');
+      od.style.background = 'var(--festival)';
+      text.appendChild(od);
+    }
+    row.appendChild(text);
+    if (it.mine){
+      const btn = el('button', 'u-del', '✕');
+      btn.title = 'Delete';
+      btn.onclick = ()=>{ deleteReminder(it.r.id); render(); };
       row.appendChild(btn);
     }
     container.appendChild(row);
   });
 }
 
+// ---------- My plans view ----------
+function renderPlans(){
+  const wrap = document.getElementById('plansList');
+  wrap.innerHTML = '';
+  if (!PLANS.length){
+    wrap.innerHTML = '<div class="empty-note">No plans yet. Click <b>＋ New plan</b>, then pick days or whole weeks on the calendar — e.g. your internship period, a project sprint or exam weeks — give it a name and save it here. You can then add the project deadlines and tasks for that period.</div>';
+    return;
+  }
+  const tStr = todayStr();
+  const sorted = PLANS.slice().sort((a,b)=> ([...a.dates].sort()[0]||'').localeCompare([...b.dates].sort()[0]||''));
+  sorted.forEach(p=>{
+    const {dates, total, done, status, pct} = planProgress(p);
+    const card = el('div', 'plan-card');
+    card.style.borderLeftColor = p.color;
+
+    // name (click to rename) + delete
+    const top = el('div', 'plan-top');
+    const name = document.createElement('input');
+    name.className = 'plan-name';
+    name.value = p.name;
+    name.title = 'Click to rename';
+    name.addEventListener('change', ()=>{ p.name = name.value.trim() || 'My plan'; savePlans(); render(); });
+    name.addEventListener('keydown', e=>{ if (e.key === 'Enter') name.blur(); });
+    top.appendChild(name);
+    const del = el('button', 'icon-btn', '✕');
+    del.title = 'Delete this plan';
+    del.onclick = ()=>{
+      const tasks = allTasks().filter(t=> t.r.planId === p.id);
+      if (!confirm(`Delete the plan "${p.name}"${tasks.length ? ` and its ${tasks.length} task${tasks.length===1?'':'s'}` : ''}?`)) return;
+      tasks.forEach(t=> deleteReminder(t.r.id));
+      PLANS = PLANS.filter(x=> x.id !== p.id);
+      savePlans();
+      render();
+    };
+    top.appendChild(del);
+    card.appendChild(top);
+
+    const working = dates.filter(isWorkingDay).length;
+    const workingLeft = dates.filter(d=> d >= tStr && isWorkingDay(d)).length;
+    card.appendChild(el('div', 'plan-meta',
+      `${total} day${total===1?'':'s'} · ${working} working day${working===1?'':'s'}` +
+      (workingLeft && workingLeft !== working ? ` (${workingLeft} left)` : '') +
+      `\n${rangesSummary(dates, 4)}`));
+    card.lastChild.style.whiteSpace = 'pre-line';
+
+    const st = el('div', 'plan-status');
+    st.appendChild(el('span', '', status));
+    st.appendChild(el('span', '', total ? `${Math.round(pct)}%` : ''));
+    card.appendChild(st);
+    const prog = el('div', 'progress');
+    const bar = el('span');
+    bar.style.width = `${pct}%`;
+    bar.style.background = p.color;
+    prog.appendChild(bar);
+    card.appendChild(prog);
+
+    // tasks & deadlines linked to this plan (they are normal reminders, so they ring too)
+    const tasks = allTasks().filter(t=> t.r.planId === p.id);
+    const doneCount = tasks.filter(t=> t.r.done).length;
+    card.appendChild(el('div', 'plan-tasks-h', `Tasks & deadlines${tasks.length ? ` · ${doneCount}/${tasks.length} done` : ''}`));
+    if (!tasks.length) card.appendChild(el('div', 'empty-note', 'No tasks yet — add a deadline below.'));
+    tasks.forEach(({date, r})=>{
+      const row = el('div', 'plan-task' + (date < tStr && !r.done ? '' : '') + (r.done ? ' past' : ''));
+      row.appendChild(doneCheckbox(r));
+      row.appendChild(el('span', 'pt-date', fmtShort.format(parseYmd(date))));
+      row.appendChild(timeInput(r.time, v=>{ setReminderTime(r.id, v); render(); }));
+      const tx = el('span', 'pt-text' + (r.done ? ' done-text' : ''), r.text);
+      if (!r.done && date < tStr){ tx.style.color = 'var(--festival)'; tx.title = 'Overdue'; }
+      row.appendChild(tx);
+      const x = el('button', 'icon-btn', '✕');
+      x.title = 'Delete task';
+      x.onclick = ()=>{ deleteReminder(r.id); render(); };
+      row.appendChild(x);
+      card.appendChild(row);
+    });
+
+    const form = el('form', 'plan-add');
+    const txt = document.createElement('input');
+    txt.className = 'txt'; txt.placeholder = 'Task or deadline, e.g. Submit report'; txt.maxLength = 140;
+    const dt = document.createElement('input');
+    dt.type = 'date';
+    dt.value = total ? (dates.includes(tStr) ? tStr : dates[total-1]) : tStr;
+    const tm = document.createElement('input');
+    tm.type = 'time'; tm.value = getDefaultTime();
+    const add = el('button', 'btn primary small', 'Add');
+    add.type = 'submit';
+    form.append(txt, dt, tm, add);
+    form.addEventListener('submit', e=>{
+      e.preventDefault();
+      if (!txt.value.trim() || !dt.value) return;
+      addReminder(dt.value, txt.value, tm.value, p.id);
+      render();
+      toast('Task added');
+    });
+    card.appendChild(form);
+
+    const actions = el('div', 'plan-actions');
+    const edit = el('button', 'btn small', 'Edit days / weeks');
+    edit.onclick = ()=> enterSelectMode(p);
+    const show = el('button', 'btn small', 'Show on calendar');
+    show.onclick = ()=>{
+      const y = Number((dates[0]||'').slice(0,4));
+      if (HOLIDAYS[y]) currentYear = y;
+      render();
+      showView('calendar');
+      const firstCell = document.querySelector(`td[data-date="${dates[0]}"]`);
+      if (firstCell) firstCell.scrollIntoView({behavior:'smooth', block:'center'});
+    };
+    actions.append(edit, show);
+    card.appendChild(actions);
+
+    wrap.appendChild(card);
+  });
+}
+
+// ---------- Today dashboard ----------
+function taskRow({date, r}, opts = {}){
+  const row = el('div', 'task-row' + (opts.overdue ? ' overdue' : ''));
+  row.appendChild(doneCheckbox(r));
+  row.appendChild(el('span', 'tr-when', opts.showDate ? `${fmtShort.format(parseYmd(date)).replace(/^\w+ /,'')} · ${fmtTime(r.time)}` : fmtTime(r.time)));
+  const tx = el('span', 'tr-text' + (r.done ? ' done-text' : ''), r.text);
+  const plan = r.planId && planById(r.planId);
+  if (plan) tx.appendChild(planChip(plan));
+  row.appendChild(tx);
+  return row;
+}
+function renderToday(){
+  const now2 = new Date();
+  const tStr = todayStr();
+  const h = now2.getHours();
+  document.getElementById('todayTitle').textContent = h < 12 ? 'Good morning ☀️' : h < 17 ? 'Good afternoon 🌤️' : 'Good evening 🌙';
+  const hol = allHolidaysFlat().find(x=> x.date === tStr);
+  document.getElementById('todaySub').textContent = fmtLong.format(now2) + (hol ? ` · ${decodeAmp(hol.name)}` : '');
+
+  const tasks = allTasks();
+  const todays = tasks.filter(t=> t.date === tStr);
+  const tBox = document.getElementById('todayTasks');
+  tBox.innerHTML = '';
+  document.getElementById('todayCount').textContent = todays.length ? `${todays.filter(t=>t.r.done).length}/${todays.length} done` : '';
+  if (!todays.length) tBox.appendChild(el('div', 'empty-note', 'Nothing planned for today.'));
+  todays.forEach(t=> tBox.appendChild(taskRow(t)));
+
+  const overdue = tasks.filter(t=> t.date < tStr && !t.r.done);
+  const oBox = document.getElementById('overdueList');
+  oBox.innerHTML = '';
+  if (!overdue.length) oBox.appendChild(el('div', 'empty-note', 'All caught up 🎉'));
+  overdue.slice(-8).forEach(t=> oBox.appendChild(taskRow(t, {showDate:true, overdue:true})));
+  if (overdue.length > 8) oBox.appendChild(el('div', 'empty-note', `+${overdue.length-8} more in Tasks`));
+
+  const aBox = document.getElementById('activePlans');
+  aBox.innerHTML = '';
+  const active = PLANS.map(p=> ({p, ...planProgress(p)})).filter(x=> x.total && x.status !== 'Finished')
+    .sort((a,b)=> a.dates[0].localeCompare(b.dates[0]));
+  if (!active.length){
+    const n = el('div', 'empty-note', 'No current plans. ');
+    const a = el('a', '', 'Create one →');
+    a.href = '#'; a.style.color = 'var(--accent)';
+    a.onclick = e=>{ e.preventDefault(); enterSelectMode(null); };
+    n.appendChild(a);
+    aBox.appendChild(n);
+  }
+  active.slice(0, 5).forEach(({p, status, pct})=>{
+    const m = el('div', 'mini-plan');
+    const top = el('div', 'mp-top');
+    top.append(el('span', '', p.name), el('span', '', status));
+    const prog = el('div', 'progress');
+    const bar = el('span'); bar.style.width = `${pct}%`; bar.style.background = p.color;
+    prog.appendChild(bar);
+    m.append(top, prog);
+    m.style.cursor = 'pointer';
+    m.onclick = ()=> showView('plans');
+    aBox.appendChild(m);
+  });
+
+  const wBox = document.getElementById('weekAhead');
+  wBox.innerHTML = '';
+  const in7 = new Date(); in7.setDate(in7.getDate()+7);
+  const ahead = tasks.filter(t=> t.date > tStr && parseYmd(t.date) <= in7 && !t.r.done);
+  if (!ahead.length) wBox.appendChild(el('div', 'empty-note', 'Nothing in the next 7 days.'));
+  ahead.forEach(t=> wBox.appendChild(taskRow(t, {showDate:true})));
+
+  const nBox = document.getElementById('nextHoliday');
+  nBox.innerHTML = '';
+  const next = allHolidaysFlat().filter(x=> x.date > tStr).sort((a,b)=> a.date.localeCompare(b.date))[0];
+  if (!next) nBox.appendChild(el('div', 'empty-note', 'No more holidays in the list.'));
+  else {
+    const n = daysUntil(next.date);
+    nBox.appendChild(el('div', 'countdown', `${n} day${n===1?'':'s'}`));
+    nBox.appendChild(el('div', '', decodeAmp(next.name)));
+    nBox.appendChild(el('div', 'empty-note', fmtLong.format(parseYmd(next.date))));
+  }
+}
+
+// ---------- sidebar badges + "next reminder" card ----------
+function renderSidebar(){
+  const tStr = todayStr();
+  const tasks = allTasks();
+  const openToday = tasks.filter(t=> t.date === tStr && !t.r.done).length;
+  const overdue = tasks.filter(t=> t.date < tStr && !t.r.done).length;
+  const activePlans = PLANS.filter(p=> { const s = planProgress(p).status; return s !== 'Finished' && p.dates.length; }).length;
+  document.getElementById('badgeToday').textContent = openToday || '';
+  document.getElementById('badgeTasks').textContent = overdue || '';
+  document.getElementById('badgePlans').textContent = activePlans || '';
+
+  const box = document.getElementById('sideNext');
+  box.innerHTML = '';
+  const nowMs = Date.now();
+  const next = tasks.filter(t=> !t.r.done && !t.r.dismissed)
+    .map(t=> ({...t, at: t.r.snoozeUntil || dueMs(t.date, t.r)}))
+    .filter(t=> t.at > nowMs)
+    .sort((a,b)=> a.at - b.at)[0];
+  if (!next) return;
+  box.appendChild(el('div', 'sn-h', '🔔 Next reminder'));
+  box.appendChild(el('div', 'sn-t', next.r.text));
+  box.appendChild(el('div', 'sn-w', `${relDay(next.date)}, ${fmtTime(next.r.snoozeUntil ? `${pad2(new Date(next.at).getHours())}:${pad2(new Date(next.at).getMinutes())}` : next.r.time)}`));
+  box.style.cursor = 'pointer';
+  box.onclick = ()=> showView('tasks');
+}
+
 function openDayPanel(dateStr, holidayInfo){
   selectedDate = dateStr;
   const panel = document.getElementById('dayPanel');
-  const d = new Date(dateStr+'T00:00:00');
-  const fmt = new Intl.DateTimeFormat('en-GB', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
-  document.getElementById('panelDateTitle').textContent = fmt.format(d);
-  document.getElementById('panelHoliday').textContent = holidayInfo ? holidayInfo.name.replace(/&amp;/g,'&') : '';
+  document.getElementById('panelDateTitle').textContent = fmtLong.format(parseYmd(dateStr));
+  const info = [];
+  if (holidayInfo) info.push(decodeAmp(holidayInfo.name));
+  PLANS.filter(p=> p.dates.includes(dateStr)).forEach(p=> info.push(`Plan: ${p.name}`));
+  document.getElementById('panelHoliday').textContent = info.join(' · ');
   renderPanelItems();
   document.getElementById('panelInput').value = '';
+  document.getElementById('panelTime').value = getDefaultTime();
   panel.classList.add('open');
   document.getElementById('panelInput').focus();
 }
@@ -545,39 +1532,619 @@ function renderPanelItems(){
     wrap.innerHTML = '<div class="empty-note" style="padding:4px 0 2px;">No reminders for this date yet.</div>';
     return;
   }
-  list.forEach((text, idx)=>{
-    const row = document.createElement('div');
-    row.className = 'panel-item';
-    row.innerHTML = `<span>${text}</span>`;
-    const btn = document.createElement('button');
-    btn.textContent = '✕';
-    btn.onclick = ()=>{ deleteReminder(selectedDate, idx); renderPanelItems(); renderMonths(); renderUpcoming(); };
+  list.forEach(r=>{
+    const row = el('div', 'panel-item');
+    row.appendChild(doneCheckbox(r, ()=>{ renderPanelItems(); render(); }));
+    row.appendChild(timeInput(r.time, v=>{ setReminderTime(r.id, v); renderPanelItems(); render(); }));
+    const text = el('span', 'pi-text' + (r.done ? ' done-text' : ''), r.text);
+    const plan = r.planId && planById(r.planId);
+    if (plan) text.appendChild(planChip(plan));
+    row.appendChild(text);
+    const btn = el('button', '', '✕');
+    btn.title = 'Delete';
+    btn.onclick = ()=>{ deleteReminder(r.id); renderPanelItems(); render(); };
     row.appendChild(btn);
     wrap.appendChild(row);
   });
 }
 
-document.getElementById('panelForm').addEventListener('submit', (e)=>{
-  e.preventDefault();
+function addFromPanelInput(){
   const input = document.getElementById('panelInput');
   if (!selectedDate || !input.value.trim()) return;
-  addReminder(selectedDate, input.value);
+  addReminder(selectedDate, input.value, document.getElementById('panelTime').value);
   input.value = '';
   renderPanelItems();
-  renderMonths();
-  renderUpcoming();
+  render();
+  input.focus();
+}
+document.getElementById('panelForm').addEventListener('submit', (e)=>{
+  e.preventDefault();
+  addFromPanelInput();
+});
+// Enter in the task box adds the task and closes the popup.
+document.getElementById('panelInput').addEventListener('keydown', (e)=>{
+  if (e.key === 'Enter' && !e.isComposing){
+    e.preventDefault();
+    const hasText = e.target.value.trim() !== '';
+    addFromPanelInput();
+    if (hasText) closeDayPanel();
+  } else if (e.key === 'Escape'){
+    closeDayPanel();
+  }
 });
 document.getElementById('panelClose').addEventListener('click', closeDayPanel);
 document.getElementById('dayPanel').addEventListener('click', (e)=>{
   if (e.target.id === 'dayPanel') closeDayPanel();
 });
 
+// ---------- plan / selection controls ----------
+document.getElementById('newPlanBtn').addEventListener('click', ()=> enterSelectMode(null));
+document.getElementById('selectModeBtn').addEventListener('click', ()=> selecting ? exitSelectMode() : enterSelectMode(null));
+document.getElementById('planSave').addEventListener('click', savePlanFromSelection);
+document.getElementById('planName').addEventListener('keydown', e=>{ if (e.key === 'Enter'){ e.preventDefault(); savePlanFromSelection(); } });
+document.getElementById('selClear').addEventListener('click', ()=>{ selection.clear(); lastClicked = null; refreshSelectionMarks(); });
+document.getElementById('selCancel').addEventListener('click', exitSelectMode);
+document.addEventListener('keydown', e=>{
+  if (e.key === 'Escape' && selecting && !document.getElementById('dayPanel').classList.contains('open')) exitSelectMode();
+});
+
+// ---------- default reminder time setting ----------
+const defaultTimeEl = document.getElementById('defaultTime');
+defaultTimeEl.value = getDefaultTime();
+defaultTimeEl.addEventListener('change', ()=>{
+  if (!defaultTimeEl.value) return;
+  setDefaultTime(defaultTimeEl.value);
+  toast(`New tasks will ring at ${fmtTime(defaultTimeEl.value)}`);
+});
+const SNOOZE_KEY = 'sl_calendar_default_snooze';
+function getDefaultSnooze(){ try{ return localStorage.getItem(SNOOZE_KEY) || '10'; }catch(e){ return '10'; } }
+const defaultSnoozeEl = document.getElementById('defaultSnooze');
+defaultSnoozeEl.value = getDefaultSnooze();
+defaultSnoozeEl.addEventListener('change', ()=>{ try{ localStorage.setItem(SNOOZE_KEY, defaultSnoozeEl.value); }catch(e){} markDirty(); toast('Default snooze saved'); });
+
+// ---------- Today: quick add ----------
+document.getElementById('quickTime').value = getDefaultTime();
+document.getElementById('quickAdd').addEventListener('submit', e=>{
+  e.preventDefault();
+  const txt = document.getElementById('quickText');
+  if (!txt.value.trim()) return;
+  addReminder(todayStr(), txt.value, document.getElementById('quickTime').value);
+  txt.value = '';
+  render();
+  toast('Added to today');
+});
+
+// ---------- Settings: backup / restore / clean-up ----------
+function backupData(){
+  return JSON.stringify({app:'my-planner', version:2, exported:new Date().toISOString(),
+    reminders:REMINDERS, plans:PLANS, defaultTime:getDefaultTime(), defaultSnooze:getDefaultSnooze()}, null, 2);
+}
+function restoreData(text){
+  let data;
+  try{ data = JSON.parse(text); }catch(e){ alert('That file is not a valid backup.'); return; }
+  if (!data || typeof data !== 'object' || (!data.reminders && !data.plans)){ alert('That file is not a calendar backup.'); return; }
+  const nTasks = Object.values(data.reminders || {}).flat().length, nPlans = (data.plans || []).length;
+  if (!confirm(`Replace your current tasks and plans with this backup (${nTasks} tasks, ${nPlans} plans)?`)) return;
+  REMINDERS = normalizeReminders(data.reminders || {});
+  PLANS = Array.isArray(data.plans) ? data.plans.filter(x=> x && Array.isArray(x.dates)) : [];
+  if (data.defaultTime){ setDefaultTime(data.defaultTime); defaultTimeEl.value = data.defaultTime; }
+  if (data.defaultSnooze){ try{ localStorage.setItem(SNOOZE_KEY, data.defaultSnooze); }catch(e){} defaultSnoozeEl.value = data.defaultSnooze; }
+  saveReminders(REMINDERS);
+  savePlans();
+  render();
+  toast('Backup restored');
+}
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  const name = `my-planner-backup-${todayStr()}.json`;
+  if (hasApi('export_backup')){
+    window.pywebview.api.export_backup(backupData(), name).then(ok=>{ if (ok) toast('Backup saved'); }).catch(()=>{});
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([backupData()], {type:'application/json'}));
+  a.download = name;
+  a.click();
+  setTimeout(()=> URL.revokeObjectURL(a.href), 1000);
+});
+document.getElementById('importBtn').addEventListener('click', ()=>{
+  if (hasApi('import_backup')){
+    window.pywebview.api.import_backup().then(text=>{ if (text) restoreData(text); }).catch(()=>{});
+    return;
+  }
+  document.getElementById('importFile').click();
+});
+document.getElementById('importFile').addEventListener('change', e=>{
+  const file = e.target.files[0];
+  if (!file) return;
+  file.text().then(restoreData);
+  e.target.value = '';
+});
+document.getElementById('clearDoneBtn').addEventListener('click', ()=>{
+  const done = allTasks().filter(t=> t.r.done);
+  if (!done.length){ toast('No completed tasks'); return; }
+  if (!confirm(`Delete ${done.length} completed task${done.length===1?'':'s'}?`)) return;
+  done.forEach(t=> deleteReminder(t.r.id));
+  render();
+  toast('Completed tasks cleared');
+});
+
+// ---------- reminder alarm: pop-up + tone, with Snooze / Dismiss ----------
+let audioCtx = null;
+let toneTimer = null;
+let alarmCurrent = null; // {date, id}
+function ensureAudio(){
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!audioCtx && AC) audioCtx = new AC();
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+  return audioCtx;
+}
+// browsers only allow sound after the user has interacted once, so unlock audio on first click/key
+['pointerdown','keydown'].forEach(ev=> document.addEventListener(ev, ensureAudio, {passive:true}));
+function chime(){
+  const ctx = ensureAudio();
+  if (!ctx || ctx.state !== 'running'){
+    // audio still blocked — fall back to the Windows system sound in the desktop app
+    if (hasApi('beep')) window.pywebview.api.beep().catch(()=>{});
+    return;
+  }
+  const t0 = ctx.currentTime;
+  [880, 1108.73, 1318.51, 1760].forEach((f, i)=>{
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.value = f;
+    const st = t0 + i*0.16;
+    g.gain.setValueAtTime(0.0001, st);
+    g.gain.exponentialRampToValueAtTime(0.3, st + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, st + 0.7);
+    o.connect(g).connect(ctx.destination);
+    o.start(st);
+    o.stop(st + 0.75);
+  });
+}
+function startTone(){
+  stopTone();
+  chime();
+  let n = 0;
+  toneTimer = setInterval(()=>{ chime(); if (++n >= 40) stopTone(); }, 1600); // rings for about a minute
+}
+function stopTone(){ if (toneTimer) clearInterval(toneTimer); toneTimer = null; }
+
+function dueReminders(){
+  const nowMs = Date.now();
+  const due = [];
+  Object.keys(REMINDERS).forEach(date=> REMINDERS[date].forEach(r=>{
+    if (r.dismissed || r.done) return;
+    const at = r.snoozeUntil || dueMs(date, r);
+    if (at <= nowMs) due.push({date, r, at});
+  }));
+  return due.sort((a,b)=> a.at - b.at);
+}
+function checkDueReminders(){
+  if (alarmCurrent) return;
+  const due = dueReminders();
+  if (due.length) showAlarm(due);
+}
+function showAlarm(due){
+  const {date, r} = due[0];
+  alarmCurrent = {date, id: r.id};
+  const tStr = todayStr();
+  let when = fmtTime(r.time);
+  if (date < tStr) when = `Missed — ${fmtShort.format(parseYmd(date))}, ${when}`;
+  else if (date > tStr) when = `${fmtShort.format(parseYmd(date))}, ${when}`;
+  if (r.snoozeUntil) when += ' (snoozed)';
+  document.getElementById('alarmWhen').textContent = when;
+  document.getElementById('alarmText').textContent = r.text;
+  const plan = r.planId && planById(r.planId);
+  document.getElementById('alarmMeta').textContent = plan ? `Plan: ${plan.name}` : fmtLong.format(parseYmd(date));
+  document.getElementById('alarmMore').textContent = due.length > 1 ? `+${due.length-1} more reminder${due.length>2?'s':''} waiting` : '';
+  document.getElementById('alarm').classList.add('open');
+  document.title = `🔔 ${r.text} — My Planner`;
+  if (hasApi('bring_to_front')) window.pywebview.api.bring_to_front().catch(()=>{});
+  document.getElementById('snoozeMins').value = getDefaultSnooze();
+  startTone();
+  emailReminder(date, r);
+  document.getElementById('alarmDismiss').focus();
+}
+function closeAlarm(){
+  stopTone();
+  document.getElementById('alarm').classList.remove('open');
+  document.title = 'My Planner – Personal calendar for you!';
+  alarmCurrent = null;
+  render();
+  setTimeout(checkDueReminders, 400); // show the next one, if any
+}
+document.getElementById('alarmSnooze').addEventListener('click', ()=>{
+  const f = alarmCurrent && findReminder(alarmCurrent.id);
+  if (f){
+    const mins = Number(document.getElementById('snoozeMins').value) || 5;
+    f.r.snoozeUntil = Date.now() + mins*60000;
+    saveReminders(REMINDERS);
+  }
+  closeAlarm();
+});
+document.getElementById('alarmDismiss').addEventListener('click', ()=>{
+  const f = alarmCurrent && findReminder(alarmCurrent.id);
+  if (f){
+    f.r.dismissed = true;
+    delete f.r.snoozeUntil;
+    saveReminders(REMINDERS);
+  }
+  closeAlarm();
+});
+document.getElementById('alarmDone').addEventListener('click', ()=>{
+  if (alarmCurrent) setDone(alarmCurrent.id, true);
+  closeAlarm();
+  toast('Marked as done ✓');
+});
+document.getElementById('testTone').addEventListener('click', ()=>{ ensureAudio(); setTimeout(chime, 60); });
+setInterval(checkDueReminders, 10000);
+document.addEventListener('visibilitychange', ()=>{ if (!document.hidden) checkDueReminders(); });
+setTimeout(checkDueReminders, 1500);
+
+// ---------- Google account + cloud sync + Gmail alerts (desktop app; see cloud.py) ----------
+// localStorage stays the working copy, so the app is instant and works offline.
+// When signed in, every change is pushed to Firestore (users/<uid>) a moment later,
+// and the cloud copy is pulled on start-up, every 2 minutes and when the window is focused.
+const SYNC_META_KEY = 'sl_sync_meta_v1';   // {uid, cloudUpdatedAt, dirty, lastSyncAt}
+const EMAIL_ALERTS_KEY = 'sl_calendar_email_alerts';
+let ACCOUNT = null;
+let SETUP = null;          // {ready, missing[]} from the Python side
+let syncState = 'off';     // off | signing | syncing | synced | offline | error
+let syncError = '';
+let applyingRemote = false;
+let pushTimer = null;
+let pulling = false;
+let syncMeta = (()=>{ try{ return JSON.parse(localStorage.getItem(SYNC_META_KEY) || '{}') || {}; }catch(e){ return {}; } })();
+function saveSyncMeta(){ try{ localStorage.setItem(SYNC_META_KEY, JSON.stringify(syncMeta)); }catch(e){} }
+// Email alerts are per PC (each PC approves Google's 'send email' permission itself), so not synced.
+let GMAIL_READY = false;
+function getEmailAlerts(){ try{ return localStorage.getItem(EMAIL_ALERTS_KEY) === 'on'; }catch(e){ return false; } }
+function setEmailAlerts(on){ try{ localStorage.setItem(EMAIL_ALERTS_KEY, on ? 'on' : 'off'); }catch(e){} }
+const api = ()=> window.pywebview.api;
+
+function setSync(state, err){
+  syncState = state;
+  syncError = err || '';
+  if (state === 'synced') syncMeta.lastSyncAt = Date.now(), saveSyncMeta();
+  renderAccount();
+}
+function markDirty(){
+  try{ if (applyingRemote || !ACCOUNT) return; }catch(e){ return; } // called before sync is set up
+  syncMeta.dirty = true;
+  saveSyncMeta();
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushNow, 1500);
+}
+function snapshot(){
+  return {version:2, reminders:REMINDERS, plans:PLANS,
+    settings:{defaultTime:getDefaultTime(), defaultSnooze:getDefaultSnooze()}};
+}
+// union of two data sets by id; `preferA` wins when the same item exists in both
+function mergeData(a, b, preferA){
+  const byId = {};
+  const addRems = (src, win)=> Object.keys(src.reminders || {}).forEach(date=> (src.reminders[date] || []).forEach(r=>{
+    if (r && r.id && (win || !byId[r.id])) byId[r.id] = {date, r};
+  }));
+  addRems(preferA ? b : a, false);
+  addRems(preferA ? a : b, true);
+  const reminders = {};
+  Object.values(byId).forEach(({date, r})=> (reminders[date] = reminders[date] || []).push(r));
+  const plans = {};
+  ((preferA ? b : a).plans || []).forEach(p=> { if (p && p.id) plans[p.id] = p; });
+  ((preferA ? a : b).plans || []).forEach(p=> { if (p && p.id) plans[p.id] = p; });
+  return {reminders, plans:Object.values(plans), settings: Object.assign({}, (preferA ? b : a).settings, (preferA ? a : b).settings)};
+}
+function applyRemote(data){
+  applyingRemote = true;
+  try{
+    REMINDERS = normalizeReminders(data.reminders || {});
+    Object.keys(REMINDERS).forEach(sortDay);
+    PLANS = Array.isArray(data.plans) ? data.plans.filter(x=> x && Array.isArray(x.dates)) : [];
+    const st = data.settings || {};
+    if (st.defaultTime){ setDefaultTime(st.defaultTime); defaultTimeEl.value = st.defaultTime; document.getElementById('quickTime').value = st.defaultTime; }
+    if (st.defaultSnooze){ try{ localStorage.setItem(SNOOZE_KEY, st.defaultSnooze); }catch(e){} defaultSnoozeEl.value = st.defaultSnooze; }
+    saveReminders(REMINDERS);
+    savePlans();
+  } finally { applyingRemote = false; }
+  render();
+}
+
+async function pushNow(){
+  clearTimeout(pushTimer);
+  if (!ACCOUNT) return false;
+  setSync('syncing');
+  const res = await api().cloud_push(JSON.stringify(snapshot())).catch(e=> ({ok:false, error:String(e)}));
+  if (res.ok){
+    syncMeta.cloudUpdatedAt = res.result;
+    syncMeta.dirty = false;
+    saveSyncMeta();
+    setSync('synced');
+    return true;
+  }
+  setSync(res.offline ? 'offline' : 'error', res.error);
+  return false;
+}
+async function pullNow(){
+  if (!ACCOUNT || pulling) return;
+  pulling = true;
+  try{
+    setSync('syncing');
+    const res = await api().cloud_pull().catch(e=> ({ok:false, error:String(e)}));
+    if (!res.ok){ setSync(res.offline ? 'offline' : 'error', res.error); return; }
+    const cloud = res.result;
+    const firstTimeOnThisPC = syncMeta.uid !== ACCOUNT.uid;
+    if (!cloud.exists){                     // brand-new account: upload what's on this PC
+      syncMeta.uid = ACCOUNT.uid; saveSyncMeta();
+      await pushNow();
+      return;
+    }
+    let remote = {};
+    try{ remote = JSON.parse(cloud.data || '{}'); }catch(e){ remote = {}; }
+    if (firstTimeOnThisPC){                 // keep anything made here before signing in
+      syncMeta.uid = ACCOUNT.uid; saveSyncMeta();
+      const hadLocal = Object.keys(REMINDERS).length || PLANS.length;
+      applyRemote(hadLocal ? mergeData(snapshot(), remote, false) : remote);
+      if (hadLocal) await pushNow();
+      else { syncMeta.cloudUpdatedAt = cloud.updatedAt; syncMeta.dirty = false; saveSyncMeta(); setSync('synced'); }
+      return;
+    }
+    if (cloud.updatedAt > (syncMeta.cloudUpdatedAt || 0)){   // changed on another PC
+      if (syncMeta.dirty){ applyRemote(mergeData(snapshot(), remote, true)); await pushNow(); }
+      else {
+        applyRemote(remote);
+        syncMeta.cloudUpdatedAt = cloud.updatedAt; saveSyncMeta();
+        setSync('synced');
+      }
+    } else if (syncMeta.dirty) await pushNow();
+    else setSync('synced');
+  } finally { pulling = false; }
+}
+
+async function signIn(){
+  if (!hasApi('google_sign_in')){ toast('Google sign-in works in the desktop app (python app.py)'); return; }
+  if (SETUP && !SETUP.ready){ showView('settings'); toast('Finish the one-time setup first — see Settings'); return; }
+  setSync('signing');
+  const res = await api().google_sign_in().catch(e=> ({ok:false, error:String(e)}));
+  if (!res.ok){ setSync('off'); alert(res.error || 'Sign-in failed.'); return; }
+  ACCOUNT = res.result;
+  await pullNow();
+  toast(`Signed in as ${ACCOUNT.email}`);
+}
+async function signOut(){
+  if (!ACCOUNT) return;
+  if (!confirm(`Sign out of ${ACCOUNT.email}?\n\nYour tasks and plans stay saved in your Google account and come back when you sign in again (on this or any PC). This PC's copy will be cleared.`)) return;
+  if (syncMeta.dirty && !(await pushNow())){
+    if (!confirm("Some recent changes couldn't be uploaded (offline?). Sign out anyway and lose them?")) return;
+  }
+  await api().sign_out().catch(()=>{});
+  ACCOUNT = null;
+  GMAIL_READY = false;
+  setEmailAlerts(false);
+  syncMeta = {};
+  saveSyncMeta();
+  applyRemote({reminders:{}, plans:[]});
+  setSync('off');
+  toast('Signed out');
+}
+
+const G_LOGO = '<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
+function googleButton(label){
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'gbtn';
+  b.innerHTML = G_LOGO;
+  b.appendChild(el('span', '', syncState === 'signing' ? 'Waiting for Google…' : label));
+  b.disabled = syncState === 'signing';
+  b.title = 'Sign in with Google';
+  b.onclick = signIn;
+  return b;
+}
+function avatar(acc){
+  const a = el('div', 'avatar', (acc.name || acc.email || '?').trim()[0].toUpperCase());
+  if (acc.picture){
+    const img = document.createElement('img');
+    img.src = acc.picture; img.alt = ''; img.referrerPolicy = 'no-referrer';
+    img.onload = ()=>{ a.textContent = ''; a.appendChild(img); };
+  }
+  return a;
+}
+function syncLabel(){
+  switch (syncState){
+    case 'signing': return 'Finish signing in in your browser…';
+    case 'syncing': return 'Syncing…';
+    case 'synced':  return 'Synced' + (syncMeta.lastSyncAt ? ` · ${new Date(syncMeta.lastSyncAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}` : '');
+    case 'offline': return 'Offline — will sync when back online';
+    case 'error':   return 'Sync problem — see Settings';
+    default:        return '';
+  }
+}
+function renderAccount(){
+  const box = document.getElementById('accountBox');
+  const set = document.getElementById('accountSetting');
+  if (!box || !set) return;
+  box.innerHTML = '';
+  set.innerHTML = '';
+  const desktop = hasApi('google_sign_in');
+
+  if (ACCOUNT){
+    const row = el('div', 'acc-row');
+    const info = el('div', 'acc-info');
+    info.append(el('div', 'acc-name', ACCOUNT.name || ACCOUNT.email), el('div', 'acc-mail', ACCOUNT.email));
+    row.append(avatar(ACCOUNT), info);
+    row.title = 'Account settings';
+    row.onclick = ()=> showView('settings');
+    const line = el('div', 'sync-line');
+    line.append(el('span', 'sync-dot ' + syncState), el('span', '', syncLabel()));
+    if (syncError) line.title = syncError;
+    box.append(row, line);
+
+    const left = el('div');
+    left.appendChild(el('strong', '', 'Google account'));
+    const d = el('div', 's-desc', `Signed in as ${ACCOUNT.email}. Your tasks, plans and settings sync to your account — sign in with this Gmail on any PC to see them.`);
+    left.appendChild(d);
+    const st = el('div', 'sync-line');
+    st.append(el('span', 'sync-dot ' + syncState), el('span', '', syncLabel()));
+    left.appendChild(st);
+    if (syncError){ const e = el('div', 's-desc', syncError); e.style.color = 'var(--festival)'; left.appendChild(e); }
+    const btns = el('div');
+    btns.style.cssText = 'display:flex;gap:8px;align-items:center;';
+    const av = avatar(ACCOUNT);
+    const syncBtn = el('button', 'btn', '⟳ Sync now'); syncBtn.type = 'button'; syncBtn.onclick = ()=> pullNow();
+    const outBtn = el('button', 'btn', 'Sign out'); outBtn.type = 'button'; outBtn.onclick = signOut;
+    btns.append(av, syncBtn, outBtn);
+    set.append(left, btns);
+  } else {
+    box.appendChild(googleButton('Sign in with Google'));
+    box.appendChild(el('div', 'acc-hint', desktop ? 'Sync your planner across PCs and get reminder emails.' : 'Sign-in is available in the desktop app.'));
+
+    const left = el('div');
+    left.appendChild(el('strong', '', 'Google account'));
+    left.appendChild(el('div', 's-desc', 'Sign in with your Gmail to back up your planner online, see it on any PC, and get reminder emails. Google verifies your address — no new password needed.'));
+    if (desktop && SETUP && !SETUP.ready){
+      const m = el('div', 's-desc', `One-time setup needed (see README.md → "Google sign-in & sync"): ${SETUP.missing.join(', ')}`);
+      m.style.color = 'var(--festival)';
+      left.appendChild(m);
+    }
+    const right = el('div');
+    right.style.minWidth = '220px';
+    right.appendChild(googleButton('Sign in with Google'));
+    set.append(left, right);
+  }
+
+  const emailToggle = document.getElementById('emailAlerts');
+  const testBtn = document.getElementById('testEmailBtn');
+  document.getElementById('deleteSetting').hidden = !ACCOUNT;
+  emailToggle.checked = getEmailAlerts() && GMAIL_READY;
+  emailToggle.disabled = !ACCOUNT;
+  testBtn.disabled = !ACCOUNT;
+}
+
+function emailReminder(date, r){
+  if (!ACCOUNT || !GMAIL_READY || !getEmailAlerts() || r.emailed || !hasApi('send_alert_email')) return;
+  const plan = r.planId && planById(r.planId);
+  const subject = `🔔 Reminder: ${r.text}`;
+  const body = [
+    r.text,
+    '',
+    `When: ${fmtLong.format(parseYmd(date))}, ${fmtTime(r.time)}`,
+    plan ? `Plan: ${plan.name}` : '',
+    '',
+    '— My Planner',
+  ].filter((l, i, arr)=> l !== '' || arr[i-1] !== '').join('\n');
+  r.emailed = true; // don't send twice (e.g. after a snooze)
+  saveReminders(REMINDERS);
+  api().send_alert_email(subject, body).then(res=>{
+    if (!res.ok){
+      const f = findReminder(r.id);
+      if (f){ delete f.r.emailed; saveReminders(REMINDERS); }
+      toast(res.error || "Couldn't send the reminder email");
+    }
+  }).catch(()=>{});
+}
+
+// Asks Google (in the browser) for the optional 'send email' permission, once per PC.
+async function ensureGmailPermission(){
+  if (GMAIL_READY) return true;
+  toast('Your browser will open so you can allow sending email…');
+  const res = await api().enable_email_alerts().catch(e=> ({ok:false, error:String(e)}));
+  if (!res.ok){ alert(res.error || 'Email permission was not granted.'); return false; }
+  GMAIL_READY = true;
+  return true;
+}
+document.getElementById('emailAlerts').addEventListener('change', async e=>{
+  const box = e.target;
+  if (box.checked){
+    box.disabled = true;
+    const ok = await ensureGmailPermission();
+    setEmailAlerts(ok);
+    renderAccount();
+    if (ok) toast('Reminder emails on');
+  } else {
+    setEmailAlerts(false);
+    toast('Reminder emails off');
+  }
+});
+document.getElementById('testEmailBtn').addEventListener('click', async ()=>{
+  if (!ACCOUNT) return;
+  if (!(await ensureGmailPermission())){ renderAccount(); return; }
+  setEmailAlerts(true);
+  renderAccount();
+  toast('Sending…');
+  const res = await api().send_alert_email('✅ My Planner test email',
+    `Email alerts are working.\n\nWhen a reminder rings in My Planner, you'll get an email like this at ${ACCOUNT.email}.\n\n— My Planner`).catch(e=> ({ok:false, error:String(e)}));
+  if (res.ok) toast(`Test email sent to ${ACCOUNT.email}`);
+  else alert(res.error || 'Could not send the test email.');
+});
+
+// ---------- desktop-only settings: tray, start with Windows, version, delete account ----------
+async function loadPrefs(){
+  if (!hasApi('get_prefs')) return;
+  const p = await api().get_prefs().catch(()=> null);
+  if (!p) return;
+  document.getElementById('bgSetting').hidden = !p.trayAvailable;
+  document.getElementById('startSetting').hidden = false;
+  document.getElementById('closeToTray').checked = !!p.closeToTray;
+  document.getElementById('startWithWindows').checked = !!p.startWithWindows;
+  document.getElementById('aboutLine').textContent = `My Planner · version ${p.version}`;
+}
+document.getElementById('closeToTray').addEventListener('change', e=>{
+  api().set_prefs(e.target.checked, null).then(()=> toast(e.target.checked ? 'Will keep running in the tray' : 'Closing the window will quit the app'));
+});
+document.getElementById('startWithWindows').addEventListener('change', e=>{
+  api().set_prefs(null, e.target.checked).then(()=> toast(e.target.checked ? 'Will start with Windows' : "Won't start with Windows"));
+});
+document.getElementById('deleteAccountBtn').addEventListener('click', async ()=>{
+  if (!ACCOUNT) return;
+  if (!confirm(`Permanently delete your account (${ACCOUNT.email}) and ALL tasks and plans saved online?
+
+This cannot be undone.`)) return;
+  if ((prompt('Type DELETE to confirm') || '').trim() !== 'DELETE') return;
+  const res = await api().delete_account().catch(e=> ({ok:false, error:String(e)}));
+  if (!res.ok){ alert(res.error || 'Could not delete the account.'); return; }
+  ACCOUNT = null; GMAIL_READY = false; setEmailAlerts(false);
+  syncMeta = {}; saveSyncMeta();
+  applyRemote({reminders:{}, plans:[]});
+  setSync('off');
+  toast('Your account was deleted');
+});
+
+async function initAccount(){
+  if (!hasApi('get_account')) return;
+  const info = await api().get_account().catch(()=> null);
+  if (!info) return;
+  SETUP = info.setup;
+  ACCOUNT = info.account || null;
+  GMAIL_READY = !!info.gmailReady;
+  if (!GMAIL_READY) setEmailAlerts(false);
+  if (!ACCOUNT && syncMeta.uid){ syncMeta = {}; saveSyncMeta(); }
+  renderAccount();
+  if (ACCOUNT) pullNow();
+}
+if (window.pywebview && window.pywebview.api){ initAccount(); loadPrefs(); }
+else window.addEventListener('pywebviewready', ()=>{ initAccount(); loadPrefs(); });
+setInterval(()=>{ if (ACCOUNT) pullNow(); }, 120000);
+window.addEventListener('focus', ()=>{ if (ACCOUNT && Date.now() - (syncMeta.lastSyncAt || 0) > 30000) pullNow(); });
+window.addEventListener('online', ()=>{ if (ACCOUNT) pullNow(); });
+
 function render(){
+  const sb = document.getElementById('selectModeBtn');
+  sb.classList.toggle('on', selecting);
+  sb.textContent = selecting ? '✓ Done selecting' : '📅 Select days';
   renderTabs();
   renderMonths();
   renderList();
+  renderPlans();
   renderUpcoming();
+  renderToday();
+  renderSidebar();
+  renderAccount();
 }
+// keep the sidebar's "next reminder" fresh, and redraw everything when the date rolls over
+let renderedDay = todayStr();
+setInterval(()=>{
+  if (todayStr() !== renderedDay){ renderedDay = todayStr(); render(); }
+  else renderSidebar();
+}, 60000);
 
 // ---- explicit light/dark toggle (overrides system preference, remembered per-browser) ----
 const THEME_KEY = 'sl_calendar_theme';
@@ -608,6 +2175,7 @@ document.getElementById('themeToggle').addEventListener('click', ()=>{
 });
 
 render();
+showView('calendar');
 </script>
 </body>
 </html>

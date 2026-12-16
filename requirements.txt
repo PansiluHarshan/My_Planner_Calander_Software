@@ -1,2 +1,7 @@
 pywebview>=5.0
+pystray>=0.19
+pillow>=10.0
 pyinstaller>=6.0
+google-api-python-client>=2.0
+google-auth-httplib2>=0.2
+google-auth-oauthlib>=1.0

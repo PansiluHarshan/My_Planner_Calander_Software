@@ -1,0 +1,12 @@
+{
+  "hosting": {
+    "public": "website",
+    "ignore": ["firebase.json", "downloads/**", "**/.*", "**/node_modules/**"],
+    "headers": [
+      {
+        "source": "/downloads/**",
+        "headers": [{ "key": "Content-Disposition", "value": "attachment" }]
+      }
+    ]
+  }
+}
